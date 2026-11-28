@@ -400,12 +400,16 @@ let PHOTOS = [], PHOTO_START = '2099-01-01';
 try { const m = await import('./photos.js'); PHOTOS = m.PHOTOS || []; PHOTO_START = m.PHOTO_START || PHOTO_START; } catch { PHOTOS = []; }
 export const HAS_PHOTOS = () => PHOTOS.length > 0;
 
+let RAW5 = [];
+try { RAW5 = (await import('./questions_w5.js')).RAW5 || []; } catch { RAW5 = []; }
+
+// Feste Nummernbereiche: Grundfragen 1–334, Fotos ab 1001, fünfte Welle ab 2001, Community-Fragen ab 100001.
+// Neue Fragen und Fotos immer hinten anhängen, dann ändern sich weder Nummern noch bestehende Tagesrätsel.
 export const QUESTIONS = [
-  ...RAW.map(q => ({ ...q, wave: 1 })),
-  ...RAW2.map(q => ({ ...q, wave: 2 })),
-  ...RAW3.map(q => ({ ...q, wave: 3 })),
-  ...PHOTOS.map(q => ({ ...q, wave: q.wave || 3 })),
-].map((q, i) => ({ id: i + 1, ...tag(q) }));
+  ...[...RAW.map(q => ({ ...q, wave: 1 })), ...RAW2.map(q => ({ ...q, wave: 2 })), ...RAW3.map(q => ({ ...q, wave: 3 }))].map((q, i) => ({ id: i + 1, ...tag(q) })),
+  ...PHOTOS.map((q, i) => ({ id: 1001 + i, ...q, wave: q.wave || 4 })),
+  ...RAW5.map((q, i) => { const { en, ...rest } = q; return { id: 2001 + i, ...rest, q_en: en?.q, f_en: en?.f, wave: 6 }; }),
+];
 
 // ---------- Hilfsfunktionen (Client & Server) ----------
 export function hashStr(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }

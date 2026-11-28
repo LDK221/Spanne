@@ -1,3 +1,4 @@
+// Neue Fotos immer HINTEN anhängen, mit neuer wave-Nummer. Dann bleiben bestehende Tagesrätsel unverändert.
 // Foto-Fragen: gemeinfreie Bilder der Library of Congress (Rechtehinweis jeweils geprüft, Quelle in src).
 // PHOTO_START: ab diesem Tag gibt es im Tagesrätsel eine Foto-Frage.
 export const PHOTO_START = '2026-11-30';
@@ -235,5 +236,77 @@ export const PHOTOS = [
   "credit": "Library of Congress, FSA/OWI Collection (gemeinfrei)",
   "credit_en": "Library of Congress, FSA/OWI Collection (public domain)",
   "src": "http://www.loc.gov/item/2017729486/"
+ },
+ {
+  "cat": "foto",
+  "a": 1914,
+  "min": 1880,
+  "max": 2025,
+  "scale": "lin",
+  "unit": "year",
+  "dec": 0,
+  "wave": 5,
+  "q": "Wann wurde dieses Foto aufgenommen (New York)?",
+  "q_en": "When was this photo taken (New York)?",
+  "fact": "Der Fotograf George Grantham Bain am 4. Juli 1914 in einem Stutz-Sportwagen. Daneben fährt noch eine Pferdekutsche: Autos und Pferde teilten sich damals die Straßen.",
+  "f_en": "Photographer George Grantham Bain in a Stutz sports car on 4 July 1914. A horse-drawn carriage passes beside it: cars and horses still shared the streets.",
+  "img": "photos/loc-1914-14.jpg",
+  "credit": "Library of Congress, Prints & Photographs Division (gemeinfrei)",
+  "credit_en": "Library of Congress, Prints & Photographs Division (public domain)",
+  "src": "http://www.loc.gov/item/2014696449/"
+ },
+ {
+  "cat": "foto",
+  "a": 1916,
+  "min": 1880,
+  "max": 2025,
+  "scale": "lin",
+  "unit": "year",
+  "dec": 0,
+  "wave": 5,
+  "q": "Wann wurde dieses Foto aufgenommen (USA)?",
+  "q_en": "When was this photo taken (USA)?",
+  "fact": "Ein Wahlkampfwagen von Frauen für Präsident Woodrow Wilson, 1916. Wählen durften Frauen in den USA landesweit erst ab 1920.",
+  "f_en": "A women's campaign car for President Woodrow Wilson, 1916. Women in the US only won the right to vote nationwide in 1920.",
+  "img": "photos/loc-1916-15.jpg",
+  "credit": "Library of Congress, Prints & Photographs Division (gemeinfrei)",
+  "credit_en": "Library of Congress, Prints & Photographs Division (public domain)",
+  "src": "http://www.loc.gov/item/2014702530/"
+ },
+ {
+  "cat": "foto",
+  "a": 1922,
+  "min": 1880,
+  "max": 2025,
+  "scale": "lin",
+  "unit": "year",
+  "dec": 0,
+  "wave": 5,
+  "q": "Wann wurde dieses Foto aufgenommen (Kalkutta, Indien)?",
+  "q_en": "When was this photo taken (Calcutta, India)?",
+  "fact": "Das europäische Viertel von Kalkutta im Jahr 1922, damals eine der größten Städte des britischen Kolonialreichs.",
+  "f_en": "The European quarter of Calcutta in 1922, then one of the largest cities of the British Empire.",
+  "img": "photos/loc-1922-16.jpg",
+  "credit": "Library of Congress, Prints & Photographs Division (gemeinfrei)",
+  "credit_en": "Library of Congress, Prints & Photographs Division (public domain)",
+  "src": "http://www.loc.gov/item/2014680352/"
+ },
+ {
+  "cat": "foto",
+  "a": 1924,
+  "min": 1880,
+  "max": 2025,
+  "scale": "lin",
+  "unit": "year",
+  "dec": 0,
+  "wave": 5,
+  "q": "Wann wurde dieses Foto aufgenommen (USA)?",
+  "q_en": "When was this photo taken (USA)?",
+  "fact": "Straßenszene mit geparkten Autos, 1924. Fast alle haben noch kastenförmige Karosserien und Speichenräder.",
+  "f_en": "Street scene with parked cars, 1924. Almost all of them still have boxy bodies and spoked wheels.",
+  "img": "photos/loc-1924-17.jpg",
+  "credit": "Library of Congress, Prints & Photographs Division (gemeinfrei)",
+  "credit_en": "Library of Congress, Prints & Photographs Division (public domain)",
+  "src": "http://www.loc.gov/item/2016838092/"
  }
 ];
