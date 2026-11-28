@@ -192,7 +192,122 @@ const RAW = [
   Q('lange', 'Wie lange dauerte der erste Flug der Brüder Wright?', 12, 1, 10000, 'log', 'Sekunden', 'Der längste Flug des Tages dauerte dann 59 Sekunden.'),
 ];
 
-export const QUESTIONS = RAW.map((q, i) => ({ id: i + 1, ...q }));
+// Zweite Fragenwelle (Nov. 2026). Wird hinten an die Tages-Reihenfolge angehängt, damit sich bestehende Tage nicht verschieben.
+const RAW2 = [
+  // ---------- WANN? ----------
+  Y('Wann löste sich die Sowjetunion auf?', 1991, 1900, 2026, 'Am 25. Dezember 1991 trat Michail Gorbatschow zurück, am Kreml wurde die rote Flagge eingeholt.'),
+  Y('Wann endete der Erste Weltkrieg mit dem Waffenstillstand von Compiègne?', 1918, 1850, 2000, 'Die Waffen schwiegen am 11. November 1918 um 11 Uhr.'),
+  Y('Wann trat das deutsche Grundgesetz in Kraft?', 1949, 1900, 2026, 'Es wurde am 23. Mai 1949 verkündet und war eigentlich nur als Übergangslösung gedacht.'),
+  Y('Wann fuhr die erste Eisenbahn in Deutschland, zwischen Nürnberg und Fürth?', 1835, 1700, 2000, 'Die Lokomotive „Adler“ brauchte für die gut 6 km etwa neun Minuten.'),
+  Y('Wann stieg der erste Zeppelin über dem Bodensee auf?', 1900, 1800, 2000, 'Der LZ 1 blieb am 2. Juli 1900 rund 18 Minuten in der Luft.'),
+  Y('Wann landete die erste Raumsonde erfolgreich auf dem Mars?', 1976, 1940, 2026, 'Viking 1 setzte am 20. Juli 1976 auf, genau sieben Jahre nach der Mondlandung.'),
+  Y('Wann wurde Deutschland zum ersten Mal Fußball-Weltmeister?', 1954, 1900, 2026, 'Das „Wunder von Bern“: 3:2 gegen die als unschlagbar geltenden Ungarn.'),
+  Y('Wann schickte die Sowjetunion mit Sputnik den ersten Satelliten ins All?', 1957, 1900, 2026, 'Sein Piepen konnte man mit einfachen Funkempfängern auf der ganzen Welt hören.'),
+  Y('Wann wurde Apple gegründet?', 1976, 1950, 2026, 'Steve Jobs, Steve Wozniak und Ronald Wayne gründeten die Firma am 1. April 1976.'),
+  Y('Wann erschien das erste Wörterbuch von Konrad Duden?', 1880, 1700, 2000, 'Es hatte rund 27.000 Stichwörter, heute sind es weit über 100.000.'),
+  Y('Wann entdeckte Howard Carter das Grab des Tutanchamun?', 1922, 1800, 2000, 'Es war eines der wenigen Pharaonengräber, die nicht schon in der Antike geplündert worden waren.'),
+  Y('Wann wurden die ersten Nobelpreise verliehen?', 1901, 1800, 2000, 'Der erste Physik-Nobelpreis ging an Wilhelm Conrad Röntgen.'),
+  Y('Wann wurde Rom der Legende nach gegründet?', -753, -2000, 1000, 'Romulus soll die Stadt am 21. April 753 v. Chr. gegründet haben, der Tag wird in Rom bis heute gefeiert.'),
+  Y('Wann wurde der letzte weströmische Kaiser abgesetzt?', 476, -500, 1500, 'Romulus Augustulus war damals noch ein Jugendlicher und wurde in den Ruhestand geschickt.'),
+  Y('Wann stellte Karl Drais in Mannheim seine Laufmaschine vor, den Vorläufer des Fahrrads?', 1817, 1600, 2000, 'Sie hatte noch keine Pedale, man stieß sich mit den Füßen vom Boden ab.'),
+  Y('Wann wurde die erste SMS verschickt?', 1992, 1960, 2026, 'Sie lautete „Merry Christmas“ und wurde von einem Computer an ein Handy geschickt.'),
+  Y('Wann wurde der erste Spieltag der Fußball-Bundesliga ausgetragen?', 1963, 1900, 2026, 'Das erste Tor schoss Timo Konietzka für Borussia Dortmund, nach weniger als einer Minute.'),
+  Y('Wann lief der erste „Tatort“ im Fernsehen?', 1970, 1940, 2026, 'Die erste Folge hieß „Taxi nach Leipzig“.'),
+  Y('Wann stiegen zum ersten Mal Menschen mit einem Heißluftballon auf?', 1783, 1600, 2000, 'Der Ballon der Brüder Montgolfier flog in Paris, vorher hatten schon ein Schaf, eine Ente und ein Hahn den Test überlebt.'),
+  Y('Wann wurden die Römischen Verträge unterzeichnet, der Grundstein der heutigen EU?', 1957, 1900, 2026, 'Sechs Länder gründeten damit die Europäische Wirtschaftsgemeinschaft.'),
+  Y('Wann wurde das Spiel Monopoly zum ersten Mal von Parker Brothers verkauft?', 1935, 1850, 2026, 'Die Idee stammt von Lizzie Magie, die damit schon 1904 die Folgen von Monopolen zeigen wollte.'),
+
+  // ---------- WIE WEIT? ----------
+  Q('weit', 'Wie weit ist es per Luftlinie von München nach Hamburg?', 612, 10, 5000, 'log', 'km', 'Hamburg und München sind die beiden größten Städte Deutschlands nach Berlin.'),
+  Q('weit', 'Wie weit ist es per Luftlinie von Berlin nach Paris?', 878, 10, 10000, 'log', 'km', 'Mit dem ICE über Frankfurt dauert die Fahrt etwa acht Stunden.'),
+  Q('weit', 'Wie weit ist es per Luftlinie von Köln nach Berlin?', 477, 10, 5000, 'log', 'km', 'Köln liegt damit fast genau so weit von Berlin entfernt wie München.'),
+  Q('weit', 'Wie weit ist es per Luftlinie von Rom nach Athen?', 1052, 50, 20000, 'log', 'km', 'Beide Städte gelten als Wiegen der europäischen Zivilisation.'),
+  Q('weit', 'Wie weit ist es per Luftlinie von New York nach Los Angeles?', 3936, 100, 50000, 'log', 'km', 'Das ist ungefähr so weit wie von Lissabon nach Moskau.'),
+  Q('weit', 'Wie weit ist es per Luftlinie von Frankfurt nach Dubai?', 4845, 100, 50000, 'log', 'km', 'Ein Direktflug dauert etwa sechs Stunden.'),
+  Q('weit', 'Wie lang ist die Themse?', 346, 10, 10000, 'log', 'km', 'Sie ist der längste Fluss, der komplett in England verläuft.'),
+  Q('weit', 'Wie lang ist die Mosel?', 544, 10, 10000, 'log', 'km', 'Sie entspringt in den französischen Vogesen und mündet am Deutschen Eck in Koblenz in den Rhein.'),
+  Q('weit', 'Wie lang ist die Wolga?', 3530, 50, 50000, 'log', 'km', 'Sie ist der längste Fluss Europas und mündet ins Kaspische Meer.'),
+  Q('weit', 'Wie lang ist der Panamakanal?', 82, 1, 5000, 'log', 'km', 'Schiffe werden in Schleusen um rund 26 Meter angehoben, um einen See in der Mitte zu überqueren.'),
+  Q('weit', 'Wie lang ist der Suezkanal?', 193, 1, 10000, 'log', 'km', 'Er kommt ganz ohne Schleusen aus, weil Mittelmeer und Rotes Meer fast gleich hoch liegen.'),
+  Q('weit', 'Wie lang ist der Gotthard-Basistunnel?', 57, 1, 1000, 'log', 'km', 'Er wurde 2016 eröffnet und ist der längste Eisenbahntunnel der Welt.'),
+  Q('weit', 'Welchen Durchmesser hat der Mond?', 3474, 10, 1000000, 'log', 'km', 'Das ist etwa ein Viertel des Erddurchmessers.'),
+  Q('weit', 'Welchen Durchmesser hat die Sonne?', 1.39, 0.001, 1000, 'log', 'Mio. km', 'Etwa 109 Erden passen nebeneinander über den Sonnendurchmesser.', 2),
+  Q('weit', 'Wie weit ist ein Lichtjahr?', 9.46, 0.01, 10000, 'log', 'Billionen km', 'Der nächste Stern nach der Sonne, Proxima Centauri, ist rund 4,2 Lichtjahre entfernt.', 2),
+  Q('weit', 'Wie lang ist das Great Barrier Reef?', 2300, 10, 100000, 'log', 'km', 'Es ist die größte von Lebewesen gebaute Struktur der Erde und aus dem All zu sehen.'),
+  Q('weit', 'Aus welcher Höhe sprang Felix Baumgartner 2012 aus der Stratosphäre?', 39, 1, 1000, 'log', 'km', 'Er durchbrach im freien Fall als erster Mensch ohne Fahrzeug die Schallmauer.'),
+
+  // ---------- WIE VIELE? ----------
+  Q('viele', 'Wie viele Menschen leben in Hamburg?', 1.9, 0.01, 100, 'log', 'Mio.', 'Hamburg hat mehr Brücken als Venedig und Amsterdam zusammen.', 1),
+  Q('viele', 'Wie viele Menschen leben in München?', 1.5, 0.01, 100, 'log', 'Mio.', 'München ist die am dichtesten besiedelte Großstadt Deutschlands.', 1),
+  Q('viele', 'Wie viele Menschen leben in Österreich?', 9.2, 0.1, 1000, 'log', 'Mio.', 'Etwa jede fünfte Person davon lebt in Wien.', 1),
+  Q('viele', 'Wie viele Menschen leben in der Schweiz?', 9, 0.1, 1000, 'log', 'Mio.', 'Die Schweiz hat vier Landessprachen: Deutsch, Französisch, Italienisch und Rätoromanisch.'),
+  Q('viele', 'Wie viele Menschen leben in den USA?', 340, 1, 10000, 'log', 'Mio.', 'Damit sind die USA das bevölkerungsreichste Land nach Indien und China.'),
+  Q('viele', 'Wie viele Menschen leben in China?', 1.41, 0.01, 100, 'log', 'Mrd.', 'Seit 2022 schrumpft Chinas Bevölkerung.', 2),
+  Q('viele', 'Wie viele Herzen hat ein Oktopus?', 3, 1, 100, 'log', '', 'Zwei pumpen Blut durch die Kiemen, eines durch den restlichen Körper. Sein Blut ist blau.'),
+  Q('viele', 'Wie viele Haare hat ein Mensch ungefähr auf dem Kopf?', 100000, 100, 100000000, 'log', '', 'Jeden Tag fallen davon normalerweise 50 bis 100 aus.'),
+  Q('viele', 'Wie viele Länder gehören zur Europäischen Union?', 27, 1, 1000, 'log', '', 'Seit dem Austritt Großbritanniens im Jahr 2020 sind es 27.'),
+  Q('viele', 'Wie viele Spieler hat eine Rugby-Union-Mannschaft auf dem Feld?', 15, 1, 1000, 'log', '', 'Beim Siebener-Rugby, das olympisch ist, sind es nur sieben.'),
+  Q('viele', 'Wie viele Karten hat ein Skatblatt?', 32, 1, 1000, 'log', '', 'Das Skatspiel wurde Anfang des 19. Jahrhunderts in Altenburg in Thüringen erfunden.'),
+  Q('viele', 'Wie viele Felder hat ein Monopoly-Spielbrett?', 40, 1, 1000, 'log', '', 'Darunter 22 Straßen, 4 Bahnhöfe und 2 Werke.'),
+  Q('viele', 'Wie viele Mitgliedsstaaten hat die NATO (Stand 2026)?', 32, 1, 1000, 'log', '', 'Zuletzt kamen Finnland 2023 und Schweden 2024 dazu.'),
+  Q('viele', 'Wie viele Muskeln hat der menschliche Körper ungefähr?', 650, 10, 100000, 'log', '', 'Der größte ist der große Gesäßmuskel, der kleinste sitzt im Ohr.'),
+  Q('viele', 'Aus wie vielen Inseln bestehen die Malediven ungefähr?', 1200, 10, 1000000, 'log', '', 'Nur rund 200 davon sind bewohnt, und kaum eine liegt höher als zwei Meter über dem Meer.'),
+  Q('viele', 'Wie viele Seen gibt es in Finnland?', 188000, 100, 100000000, 'log', '', 'Gezählt werden alle Seen, die größer als 5 Ar sind. Finnland heißt nicht umsonst „Land der tausend Seen“.'),
+  Q('viele', 'An wie viele Länder grenzt Deutschland?', 9, 1, 100, 'log', '', 'Kein anderes Land der EU hat so viele Nachbarländer.'),
+  Q('viele', 'Wie viele Tasten hat eine normale deutsche PC-Tastatur mit Ziffernblock?', 105, 1, 10000, 'log', '', 'Amerikanische Tastaturen haben eine Taste weniger, weil die Taste mit < > | fehlt.'),
+  Q('viele', 'Wie viele Monde hat der Mars?', 2, 1, 100, 'log', '', 'Sie heißen Phobos und Deimos, griechisch für Furcht und Schrecken.'),
+
+  // ---------- WIE GROSS? ----------
+  Q('gross', 'Wie hoch ist das Matterhorn?', 4478, 100, 100000, 'log', 'm', 'Es wurde 1865 zum ersten Mal bestiegen, beim Abstieg starben vier der sieben Bergsteiger.'),
+  Q('gross', 'Wie hoch ist der Feldberg im Schwarzwald?', 1493, 10, 100000, 'log', 'm', 'Er ist der höchste Berg Deutschlands außerhalb der Alpen.'),
+  Q('gross', 'Wie hoch ist der Turm des Ulmer Münsters?', 161.5, 1, 10000, 'log', 'm', 'Er ist der höchste Kirchturm der Welt, oben warten 768 Stufen.', 1),
+  Q('gross', 'Wie hoch ist der Tokyo Skytree?', 634, 10, 10000, 'log', 'm', 'Er ist der höchste Fernsehturm der Welt.'),
+  Q('gross', 'Wie hoch sind die Petronas Towers in Kuala Lumpur?', 452, 10, 10000, 'log', 'm', 'Sie waren von 1998 bis 2004 die höchsten Gebäude der Welt.'),
+  Q('gross', 'Wie hoch ist die Christusstatue in Rio de Janeiro ohne Sockel?', 30, 1, 1000, 'log', 'm', 'Ihre Arme sind von Fingerspitze zu Fingerspitze 28 Meter breit.'),
+  Q('gross', 'Wie groß ist die Fläche Berlins?', 891, 10, 100000, 'log', 'km²', 'Berlin ist flächenmäßig mehr als achtmal so groß wie Paris innerhalb der Stadtgrenzen.'),
+  Q('gross', 'Wie groß ist die Fläche Bayerns?', 70550, 100, 10000000, 'log', 'km²', 'Bayern ist das größte Bundesland und ungefähr so groß wie Irland.'),
+  Q('gross', 'Wie groß ist die Fläche Australiens?', 7.69, 0.01, 1000, 'log', 'Mio. km²', 'Australien ist etwa 21-mal so groß wie Deutschland.', 2),
+  Q('gross', 'Wie lang war die Titanic?', 269, 1, 10000, 'log', 'm', 'Das sind ungefähr zweieinhalb Fußballfelder.'),
+  Q('gross', 'Wie lang ist ein Airbus A380?', 72.7, 1, 1000, 'log', 'm', 'Er ist das größte Passagierflugzeug der Welt, die Produktion endete 2021.', 1),
+  Q('gross', 'Wie schwer ist die Metallkonstruktion des Eiffelturms?', 7300, 10, 10000000, 'log', 't', 'Würde man den Stahl einschmelzen, ergäbe er auf der Grundfläche des Turms eine Platte von nur etwa 6 cm Dicke.'),
+  Q('gross', 'Wie tief ist der Baikalsee an seiner tiefsten Stelle?', 1642, 10, 100000, 'log', 'm', 'Er ist der tiefste See der Welt und enthält etwa ein Fünftel des flüssigen Süßwassers der Erde.'),
+  Q('gross', 'Wie groß ist die Fläche des Kaspischen Meeres?', 371000, 1000, 100000000, 'log', 'km²', 'Es ist das größte Binnengewässer der Erde, sein Wasser ist leicht salzig.'),
+  Q('gross', 'Wie lang ist eine Tischtennisplatte?', 274, 10, 10000, 'log', 'cm', 'Sie ist 152,5 cm breit und 76 cm hoch.'),
+  Q('gross', 'In welcher Höhe hängt ein Basketballkorb?', 305, 10, 10000, 'log', 'cm', 'Das sind genau 10 Fuß, die Höhe stammt noch vom Erfinder James Naismith aus dem Jahr 1891.'),
+
+  // ---------- WIE TEUER? ----------
+  Q('teuer', 'Für wie viel kaufte Facebook 2012 Instagram?', 1, 0.01, 1000, 'log', 'Mrd. $', 'Instagram hatte damals nur 13 Mitarbeitende.', 1),
+  Q('teuer', 'Für wie viel kaufte Google 2006 YouTube?', 1.65, 0.01, 1000, 'log', 'Mrd. $', 'Damals hielten viele den Preis für völlig übertrieben.', 2),
+  Q('teuer', 'Für wie viel kaufte Microsoft 2014 die Minecraft-Firma Mojang?', 2.5, 0.01, 1000, 'log', 'Mrd. $', 'Minecraft-Erfinder Markus „Notch“ Persson verließ danach die Firma.', 1),
+  Q('teuer', 'Für wie viel kauften die USA 1803 Louisiana von Frankreich?', 15, 0.1, 10000, 'log', 'Mio. $', 'Das Gebiet war viel größer als der heutige Bundesstaat und verdoppelte die Fläche der USA.'),
+  Q('teuer', 'Für wie viel wurde 2022 ein Mercedes 300 SLR Uhlenhaut Coupé versteigert?', 135, 1, 100000, 'log', 'Mio. €', 'Es ist das teuerste jemals verkaufte Auto.'),
+  Q('teuer', 'Was hat der Bau des Gotthard-Basistunnels gekostet?', 12.2, 0.1, 10000, 'log', 'Mrd. CHF', 'Die Bauarbeiten dauerten 17 Jahre.', 1),
+  Q('teuer', 'Was kostete ein Ford Model T bei seiner Einführung 1908?', 850, 10, 1000000, 'log', '$', 'Durch das Fließband sank der Preis bis Mitte der 1920er auf unter 300 Dollar.'),
+  Q('teuer', 'Was kostete der erste Apple-Computer, der Apple I, im Jahr 1976?', 666.66, 10, 1000000, 'log', '$', 'Heute werden erhaltene Exemplare für Hunderttausende Dollar versteigert.', 2),
+  Q('teuer', 'Für wie viel wurde 2021 die Briefmarke „British Guiana 1c magenta“ versteigert?', 8.3, 0.01, 10000, 'log', 'Mio. $', 'Es gibt nur ein einziges Exemplar dieser Briefmarke von 1856.', 1),
+  Q('teuer', 'Was kostete 2025 ein 30-Sekunden-Werbespot beim Super Bowl ungefähr?', 8, 0.01, 10000, 'log', 'Mio. $', 'Das sind über 260.000 Dollar pro Sekunde.'),
+  Q('teuer', 'Was hat das gesamte Apollo-Mondprogramm damals gekostet?', 25.8, 0.1, 10000, 'log', 'Mrd. $', 'Heute entspräche das weit über 200 Milliarden Dollar.', 1),
+  Q('teuer', 'Wie viel war Shohei Ohtanis Baseball-Vertrag von 2023 über zehn Jahre wert?', 700, 1, 100000, 'log', 'Mio. $', 'Den Großteil davon bekommt er erst nach Ende der Vertragslaufzeit ausgezahlt.'),
+  Q('teuer', 'Wie hoch war die Ablöse für Jude Bellinghams Wechsel zu Real Madrid 2023 (ohne Bonuszahlungen)?', 103, 1, 100000, 'log', 'Mio. €', 'Mit Bonuszahlungen kann die Summe auf über 130 Millionen Euro steigen.'),
+
+  // ---------- WIE LANGE? ----------
+  Q('lange', 'Wie lang ist ein Tag auf dem Jupiter?', 9.9, 0.1, 10000, 'log', 'Stunden', 'Jupiter dreht sich schneller als jeder andere Planet im Sonnensystem.', 1),
+  Q('lange', 'Wie lange braucht Neptun für eine Runde um die Sonne?', 165, 1, 100000, 'log', 'Jahre', 'Seit seiner Entdeckung 1846 hat er die Sonne erst einmal umrundet.'),
+  Q('lange', 'Wie lange ist ein Pferd trächtig?', 11, 1, 1000, 'log', 'Monate', 'Fohlen können schon wenige Stunden nach der Geburt laufen.'),
+  Q('lange', 'Wie schnell lief Wayde van Niekerk 2016 den 400-m-Weltrekord?', 43.03, 1, 10000, 'log', 'Sekunden', 'Er lief dabei auf der ungünstigen Außenbahn 8.', 2),
+  Q('lange', 'Wie lange dauert die Fahrt mit der Transsibirischen Eisenbahn von Moskau nach Wladiwostok ungefähr?', 7, 0.1, 1000, 'log', 'Tage', 'Die Strecke ist über 9.000 km lang und führt durch sieben Zeitzonen.'),
+  Q('lange', 'Wie lang ist die Halbwertszeit von Uran-238?', 4.47, 0.001, 1000, 'log', 'Mrd. Jahre', 'Das ist ungefähr so alt wie die Erde selbst.', 2),
+  Q('lange', 'Wie alt ist das Universum?', 13.8, 0.01, 10000, 'log', 'Mrd. Jahre', 'Das älteste Licht, das wir messen können, ist die kosmische Hintergrundstrahlung aus der Zeit kurz nach dem Urknall.', 1),
+  Q('lange', 'Wie alt ist die Erde?', 4.54, 0.001, 1000, 'log', 'Mrd. Jahre', 'Das Alter wurde mit Hilfe von Meteoriten und radioaktivem Zerfall bestimmt.', 2),
+  Q('lange', 'Wie lang ist die Kinofassung von „Der Herr der Ringe: Die Rückkehr des Königs“?', 201, 10, 10000, 'log', 'Minuten', 'Die erweiterte Fassung dauert über vier Stunden.'),
+  Q('lange', 'Wie lange brauchte die Concorde ungefähr von London nach New York?', 3.5, 0.1, 100, 'log', 'Stunden', 'Wegen der Zeitverschiebung landete man früher, als man gestartet war.', 1),
+  Q('lange', 'Wie lange braucht der Mond für eine Umrundung der Erde?', 27.3, 1, 10000, 'log', 'Tage', 'Von Vollmond zu Vollmond sind es aber 29,5 Tage, weil die Erde sich in der Zeit um die Sonne weiterbewegt.', 1),
+  Q('lange', 'Wie lange dauert ein Handballspiel (reine Spielzeit)?', 60, 1, 10000, 'log', 'Minuten', 'Gespielt werden zwei Halbzeiten zu je 30 Minuten.'),
+  Q('lange', 'Wie lange dauerte der Bau des Empire State Building?', 410, 10, 100000, 'log', 'Tage', 'In Spitzenzeiten wuchs es um mehr als vier Stockwerke pro Woche.'),
+  Q('lange', 'Wie viele Jahre war Franklin D. Roosevelt Präsident der USA?', 12, 1, 1000, 'log', 'Jahre', 'Er ist der einzige US-Präsident mit mehr als zwei Amtszeiten, danach wurde das per Verfassung verboten.'),
+];
+
+export const QUESTIONS = [...RAW.map(q => ({ ...q, wave: 1 })), ...RAW2.map(q => ({ ...q, wave: 2 }))].map((q, i) => ({ id: i + 1, ...q }));
 
 // ---------- Hilfsfunktionen (Client & Server) ----------
 export function hashStr(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -207,7 +322,8 @@ export function dailyQuestions(dateStr) {
   const d = dayIndex(dateStr);
   const skip = CAT_ORDER[((d % 6) + 6) % 6];
   return CAT_ORDER.filter(c => c !== skip).map(c => {
-    const pool = shuffle(QUESTIONS.filter(q => q.cat === c), rng(hashStr('spanne-' + c)));
+    // Reihenfolge je Welle fest gemischt und hintereinandergehängt: neue Fragen verschieben keine alten Tage
+    const pool = [1, 2].flatMap(w => shuffle(QUESTIONS.filter(q => q.cat === c && q.wave === w), rng(hashStr((w === 1 ? 'spanne-' : 'spanne-w' + w + '-') + c))));
     return pool[((d % pool.length) + pool.length) % pool.length];
   });
 }

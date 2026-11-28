@@ -46,6 +46,8 @@
       </article>
     </div>
 
+    <div class="row archive-row"><button class="link" id="archive-btn" hidden>Frühere Tagesrätsel im Archiv nachspielen →</button></div>
+
     <div class="board-wrap" id="home-board" hidden>
       <h3>Heute ganz vorne</h3>
       <ol class="board" id="home-board-list"></ol>
@@ -90,7 +92,7 @@
         <button class="btn primary big" id="share-btn">Ergebnis teilen</button>
         <textarea id="share-fallback" readonly hidden></textarea>
         <p class="muted small" id="share-msg"></p>
-        <p class="muted">Nächstes Rätsel in <b id="countdown"></b></p>
+        <p class="muted" id="next-line">Nächstes Rätsel in <b id="countdown"></b></p>
       </div>
     </div>
     <ol class="recap" id="end-recap"></ol>
@@ -102,9 +104,10 @@
         <button class="btn">Eintragen</button>
       </form>
       <p class="rankline" id="rankline"></p>
+      <div id="end-hist"></div>
       <ol class="board" id="end-board-list"></ol>
     </div>
-    <div class="row"><button class="btn" data-go="home">Zur Startseite</button><button class="btn" id="end-train">Weiter trainieren</button></div>
+    <div class="row"><button class="btn" data-go="home">Zur Startseite</button><button class="btn" id="end-train">Weiter trainieren</button><button class="btn" data-go="archive">Archiv</button></div>
   </section>
 
   <!-- ============ PROFIL ============ -->
@@ -118,6 +121,13 @@
     </div>
     <div class="panel"><h3>Letzte Tagesrätsel</h3><div id="pdays"></div></div>
     <div class="row"><button class="btn" id="reset-profile">Profil zurücksetzen</button><span class="muted small" id="reset-msg"></span></div>
+  </section>
+
+  <!-- ============ ARCHIV ============ -->
+  <section id="v-archive" class="view band" hidden>
+    <h2 class="vtitle">Archiv</h2>
+    <p class="muted">Alle bisherigen Tagesrätsel zum Nachspielen. Sie zählen fürs Profil, aber nicht für die Bestenliste und deine Serie.</p>
+    <ul class="archive" id="archive-list"></ul>
   </section>
 
   <!-- ============ REGELN ============ -->

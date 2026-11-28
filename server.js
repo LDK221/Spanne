@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { QUESTIONS, CAT_ORDER, scoreRange, shuffle, rng } from './public/questions.js';
+import { QUESTIONS, CAT_ORDER, scoreRange, shuffle, rng, dailyQuestions } from './public/questions.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(__dirname, 'public');
@@ -38,10 +38,27 @@ function dateNear(s) { const d = Date.parse(s + 'T12:00:00Z'); return Math.abs(d
 
 function leaderboard(date) {
   const list = Object.values(scores[date] || {}).sort((a, b) => b.score - a.score || a.t - b.t);
-  return { date, count: list.length, top: list.slice(0, 50).map(({ name, score, grid }) => ({ name, score, grid })), all: list.map(e => e.score) };
+  // Trefferquote pro Frage (nur Einträge mit nachgerechneten Antworten)
+  const withH = list.filter(e => Array.isArray(e.h));
+  const qhit = [0, 1, 2, 3, 4].map(i => withH.length ? withH.filter(e => e.h[i]).length / withH.length : null);
+  return { date, count: list.length, top: list.slice(0, 50).map(({ name, score, grid }) => ({ name, score, grid })), all: list.map(e => e.score), qhit, qn: withH.length };
 }
 
 // ---------------- HTTP ----------------
+// Kopf mit Link-Vorschau (WhatsApp, iMessage …) und Icons für „Zum Home-Bildschirm“
+function HEAD(req) {
+  const host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost';
+  const proto = req.headers['x-forwarded-proto'] || 'http';
+  const base = `${proto}://${host}`;
+  const t = 'Spanne – das Schätzspiel', d = 'Tipp keinen Wert, sondern einen Bereich. Je enger, desto mehr Punkte. Daneben gibt es null. Jeden Tag 5 neue Fragen.';
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta property="og:type" content="website"><meta property="og:title" content="${t}"><meta property="og:description" content="${d}">
+<meta property="og:image" content="${base}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${base}/og.png">
+<link rel="apple-touch-icon" href="/icon-180.png"><link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Spanne">
+</head><body>`;
+}
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 
 function sendJson(res, code, obj) { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); }
@@ -59,14 +76,28 @@ const server = http.createServer((req, res) => {
     req.on('data', c => { body += c; if (body.length > 2000) req.destroy(); });
     req.on('end', () => {
       try {
-        const { date, pid, name, score, grid } = JSON.parse(body);
+        const { date, pid, name, score, grid, answers } = JSON.parse(body);
         if (!isDate(date) || !dateNear(date)) return sendJson(res, 400, { error: 'date' });
         if (typeof pid !== 'string' || pid.length < 8 || pid.length > 64) return sendJson(res, 400, { error: 'pid' });
-        const sc = Math.round(Number(score));
+        let sc = Math.round(Number(score)), h = null;
+        // Wenn die Spannen mitgeschickt werden, rechnet der Server die Punkte selbst nach
+        if (Array.isArray(answers) && answers.length === 5) {
+          const qs = dailyQuestions(date); let total = 0, jokers = 0; h = [];
+          for (let i = 0; i < 5; i++) {
+            const a = answers[i] || {}, lo = Number(a.lo), hi = Number(a.hi);
+            if (a.id !== qs[i].id || !Number.isFinite(lo) || !Number.isFinite(hi) || lo > hi) return sendJson(res, 400, { error: 'answers' });
+            const r = scoreRange(qs[i], lo, hi);
+            if (a.joker) jokers++;
+            total += a.joker ? (r.hit ? r.pts * 2 : -300) : r.pts;
+            h.push(r.hit ? 1 : 0);
+          }
+          if (jokers > 1) return sendJson(res, 400, { error: 'joker' });
+          sc = total;
+        }
         if (!Number.isFinite(sc) || sc < -1000 || sc > 6000) return sendJson(res, 400, { error: 'score' });
         const g = String(grid || '').slice(0, 40);
         scores[date] ||= {};
-        if (!scores[date][pid]) scores[date][pid] = { name: cleanName(name), score: sc, grid: g, t: Date.now() };
+        if (!scores[date][pid]) scores[date][pid] = { name: cleanName(name), score: sc, grid: g, t: Date.now(), h };
         else scores[date][pid].name = cleanName(name); // Punktzahl nur einmal pro Tag, Name darf sich ändern
         saveScores();
         sendJson(res, 200, leaderboard(date));
@@ -84,7 +115,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
     // index.html ist ohne Grundgerüst geschrieben (damit es auch als Claude-Artifact läuft) – hier ergänzen
     if (file.endsWith('index.html') && !/^\s*<!doctype/i.test(buf.toString('utf8', 0, 30))) {
-      return res.end('<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>' + buf + '</body></html>');
+      return res.end(HEAD(req) + buf + '</body></html>');
     }
     res.end(buf);
   });

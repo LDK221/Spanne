@@ -12,6 +12,14 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.g
 const JOKER_MISS = -300;
 
 // ---------------- Formatierung ----------------
+function countUp(el, to, { prefix = '', ms = 700 } = {}) {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fmt = v => (prefix && v > 0 ? prefix : '') + Number(Math.round(v)).toLocaleString('de-DE');
+  if (reduce || !to) { el.textContent = fmt(to); return; }
+  const t0 = performance.now();
+  const step = t => { const k = Math.min(1, (t - t0) / ms), e = 1 - (1 - k) ** 3; el.textContent = fmt(to * e); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
 const nf = (v, dec) => Number(v).toLocaleString('de-DE', { maximumFractionDigits: dec, minimumFractionDigits: 0 });
 function fmtVal(q, v) {
   if (q.unit === 'year') { v = Math.round(v); return v < 0 ? `${-v} v. Chr.` : String(v); }
@@ -214,6 +222,7 @@ function show(v) {
   $$('.navbtn').forEach(b => b.classList.toggle('on', b.dataset.go === v));
   if (v === 'home') renderHome();
   if (v === 'profile') renderProfile();
+  if (v === 'archive') renderArchive();
   if (v === 'mp') renderMpEntry();
   window.scrollTo({ top: 0 });
 }
@@ -242,6 +251,7 @@ function renderHome() {
   $('#daily-title').textContent = done ? `${nf(ds.answers.reduce((s, a) => s + a.pts, 0), 0)} Punkte` : ds?.answers.length ? `Weiter bei Frage ${ds.answers.length + 1}` : '5 Fragen, ein Joker';
   $('#daily-sub').textContent = done ? `${gridOf(ds.answers)} · Morgen gibt es ein neues Rätsel.` : 'Jeden Tag die gleichen Fragen für alle. Dauert etwa drei Minuten.';
   $('#daily-btn').textContent = done ? 'Ergebnis ansehen' : ds?.answers.length ? 'Weiterspielen' : 'Jetzt spielen';
+  $('#archive-btn').hidden = dayIndex(d) < 1;
   const st = streak(); $('#streak').textContent = st > 1 ? `${st} Tage in Folge` : '';
   if (!demoTape) {
     demoTape = new Tape($('#demo'));
@@ -257,6 +267,7 @@ function renderHome() {
   if (API) loadBoard(d, $('#home-board-list'), $('#home-board'), 5);
 }
 $('#daily-btn').onclick = () => startDaily();
+$('#archive-btn').onclick = () => show('archive');
 $('#train-btn').onclick = () => startTraining();
 $('#end-train').onclick = () => startTraining();
 
@@ -266,8 +277,7 @@ const playTape = new Tape($('#play-tape'), { onChange: () => updReadout() });
 const playRead = readout($('#play-readout'), playTape);
 const updReadout = () => solo.q && playRead(solo.q, playTape.lo, playTape.hi, solo.joker ? 2 : 1);
 
-function startDaily() {
-  const d = today();
+function startDaily(d = today()) {
   solo.mode = 'daily'; solo.date = d; solo.qs = dailyQuestions(d);
   solo.ds = store.get('daily.' + d) || { answers: [], joker: false };
   if (solo.ds.answers.length >= 5) return showEnd();
@@ -320,7 +330,7 @@ function lockSolo() {
     solo.ds.answers.push({ id: q.id, lo, hi, hit: r.hit, pts, joker: solo.joker, w: r.w });
     if (solo.joker) solo.ds.joker = true;
     store.set('daily.' + solo.date, solo.ds);
-    if (solo.ds.answers.length >= 5) { const days = store.get('days', {}); days[solo.date] = { s: solo.score, g: gridOf(solo.ds.answers) }; store.set('days', days); }
+    if (solo.ds.answers.length >= 5 && solo.date === today()) { const days = store.get('days', {}); days[solo.date] = { s: solo.score, g: gridOf(solo.ds.answers) }; store.set('days', days); }
   } else solo.trainHist.push(r.hit);
   playTape.setLocked(true); playTape.showAnswer(q.a);
   $$('#play-readout .nud').forEach(b => b.disabled = true);
@@ -328,7 +338,7 @@ function lockSolo() {
   const res = $('#play-result'); res.hidden = false; res.className = 'result ' + (r.hit ? 'hit' : 'miss');
   const width = r.w < 0.03 ? 'Hauchdünn!' : r.w < 0.1 ? 'Mutig!' : r.w < 0.25 ? 'Solide.' : 'Sehr vorsichtig.';
   $('#res-verdict').textContent = r.hit ? `Treffer. ${width}` : (solo.joker ? 'Daneben, und der Joker ist weg.' : 'Daneben.');
-  $('#res-pts').textContent = (pts > 0 ? '+' : '') + nf(pts, 0);
+  countUp($('#res-pts'), pts, { prefix: '+' });
   $('#res-ans').textContent = `Richtig: ${withUnit(q, fmtAns(q))} · Deine Spanne: ${fmtVal(q, lo)} bis ${withUnit(q, fmtVal(q, hi))}`;
   $('#res-fact').textContent = q.fact;
   $('#play-score').textContent = nf(solo.score, 0);
@@ -352,19 +362,20 @@ function streak() {
 }
 let cdTimer;
 function showEnd() {
-  const d = solo.date || today(), ds = store.get('daily.' + d), qs = dailyQuestions(d);
-  const total = ds.answers.reduce((s, a) => s + a.pts, 0), no = dayIndex(d) + 1;
+  const d = solo.date || today(), ds = store.get('daily.' + d);
+  const total = ds.answers.reduce((s, a) => s + a.pts, 0), no = dayIndex(d) + 1, isToday = d === today();
   show('end');
-  $('#end-no').textContent = '#' + no;
-  $('#end-score').textContent = nf(total, 0);
+  $('#end-no').textContent = '#' + no + (isToday ? '' : ' · Archiv');
+  countUp($('#end-score'), total, { ms: 900 });
+  $('#next-line').hidden = !isToday;
   $('#end-grid').textContent = gridOf(ds.answers);
   const hits = ds.answers.filter(a => a.hit).length;
   $('#end-verdict').textContent = total >= 3500 ? 'Messerscharf. Das schafft kaum jemand.' : total >= 2500 ? 'Stark kalibriert.' : total >= 1500 ? `${hits} von 5 getroffen. Ordentlich.` : hits >= 4 ? 'Viel getroffen, aber zu vorsichtig. Trau dich enger.' : 'Heute war das Maßband gegen dich. Morgen neues Glück.';
   $('#end-recap').innerHTML = ds.answers.map((a, i) => {
-    const q = qs[i]; const l = toPos(q, a.lo) * 100, h = toPos(q, a.hi) * 100, t = toPos(q, q.a) * 100;
+    const q = QUESTIONS.find(x => x.id === a.id); const l = toPos(q, a.lo) * 100, h = toPos(q, a.hi) * 100, t = toPos(q, q.a) * 100;
     return `<li><span class="rq">${esc(q.q)}</span><span class="rp" style="color:var(${a.hit ? '--green' : '--red'})">${a.pts > 0 ? '+' : ''}${nf(a.pts, 0)}${a.joker ? ' · Joker' : ''}</span>
       <div class="mini"><i style="left:${l}%;width:max(3px,${h - l}%)"></i><u style="left:${t}%"></u></div>
-      <span class="rd">Richtig: ${esc(withUnit(q, fmtAns(q)))} · Du: ${esc(fmtVal(q, a.lo))} bis ${esc(withUnit(q, fmtVal(q, a.hi)))}</span></li>`;
+      <span class="rd">Richtig: ${esc(withUnit(q, fmtAns(q)))} · Du: ${esc(fmtVal(q, a.lo))} bis ${esc(withUnit(q, fmtVal(q, a.hi)))}<span class="qh" data-i="${i}"></span></span></li>`;
   }).join('');
   const url = /^https?:$/.test(location.protocol) ? '\n' + location.origin + location.pathname : '';
   solo.share = `SPANNE #${no} · ${nf(total, 0)} Punkte\n${gridOf(ds.answers)}${url}`;
@@ -372,13 +383,17 @@ function showEnd() {
   clearInterval(cdTimer);
   const tick = () => { const n = new Date(), m = new Date(n); m.setHours(24, 0, 0, 0); const s = Math.max(0, Math.floor((m - n) / 1000)); $('#countdown').textContent = `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; if (current !== 'end') clearInterval(cdTimer); };
   tick(); cdTimer = setInterval(tick, 1000);
-  $('#end-board').hidden = !API;
-  if (API) {
+  $('#end-board').hidden = !API || !isToday;
+  if (API && isToday) {
     $('#name-input').value = store.get('name', '');
+    $('#end-hist').innerHTML = ''; $('#rankline').textContent = '';
     if (store.get('name')) submitScore(d, total, gridOf(ds.answers)); else loadBoard(d, $('#end-board-list'), null, 20);
   }
 }
 $('#share-btn').onclick = async () => {
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ text: solo.share }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+  }
   try { await navigator.clipboard.writeText(solo.share); $('#share-msg').textContent = 'Kopiert. Jetzt in den Gruppenchat damit.'; }
   catch { const t = $('#share-fallback'); t.hidden = false; t.value = solo.share; t.select(); $('#share-msg').textContent = 'Kopieren ging nicht automatisch. Markiere den Text und kopiere ihn.'; }
 };
@@ -391,7 +406,7 @@ $('#name-form').addEventListener('submit', e => {
 });
 async function submitScore(date, score, grid) {
   try {
-    const r = await fetch('api/score', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ date, pid: pid(), name: store.get('name', 'Anonym'), score, grid }) });
+    const r = await fetch('api/score', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ date, pid: pid(), name: store.get('name', 'Anonym'), score, grid, answers: (store.get('daily.' + date)?.answers || []).map(a => ({ id: a.id, lo: a.lo, hi: a.hi, joker: !!a.joker })) }) });
     if (r.ok) renderBoard(await r.json(), $('#end-board-list'), score);
   } catch {}
 }
@@ -410,9 +425,34 @@ function renderBoard(b, list, mine, n = 20) {
   if (list.id === 'end-board-list' && mine != null && b.all?.length) {
     const rank = 1 + b.all.filter(s => s > mine).length;
     const better = Math.round(100 * b.all.filter(s => s < mine).length / Math.max(1, b.all.length - 1));
-    $('#rankline').textContent = b.all.length > 1 ? `Platz ${rank} von ${b.all.length}. Du bist besser als ${better} % der Spielenden.` : 'Du bist die erste Person heute.';
+    $('#rankline').textContent = b.all.length > 1 ? `Platz ${rank} von ${b.all.length}.` + (better > 0 ? ` Du bist besser als ${better} % der Spielenden.` : '') : 'Du bist die erste Person heute.';
+    renderHist(b.all, mine);
+    if (b.qn >= 3) $$('#end-recap .qh').forEach(el => { const v = b.qhit?.[el.dataset.i]; if (v != null) el.textContent = ` · ${nf(v * 100, 0)} % aller Spielenden haben getroffen`; });
   }
 }
+
+// Verteilung aller Tagesergebnisse
+function renderHist(all, mine) {
+  const edges = [-Infinity, 0, 500, 1000, 1500, 2000, 2500, 3000, 3500, Infinity];
+  const labels = ['< 0', '0', '500', '1.000', '1.500', '2.000', '2.500', '3.000', '3.500+'];
+  const bins = labels.map((_, i) => all.filter(s => s >= edges[i] && s < edges[i + 1]).length);
+  const max = Math.max(1, ...bins), my = edges.findIndex((e, i) => mine >= e && mine < edges[i + 1]);
+  $('#end-hist').innerHTML = all.length < 2 ? '' : `<p class="muted small">So haben heute alle gespielt</p><div class="hist">${bins.map((n, i) =>
+    `<div class="hb${i === my ? ' me' : ''}"><span class="hn">${n || ''}</span><i style="height:${Math.max(n ? 6 : 2, n / max * 100)}%"></i><span class="hl">${labels[i]}</span></div>`).join('')}</div>`;
+}
+
+// ---------------- Archiv ----------------
+function renderArchive() {
+  const n = dayIndex(today());
+  const days = [];
+  for (let k = 1; k <= n; k++) { const d = new Date(); d.setDate(d.getDate() - k); days.push(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`); }
+  $('#archive-list').innerHTML = days.length ? days.map(d => {
+    const ds = store.get('daily.' + d), done = ds?.answers.length >= 5;
+    const label = new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
+    return `<li><button class="arch${done ? ' done' : ''}" data-d="${d}"><b>#${dayIndex(d) + 1}</b><span>${label}</span><em>${done ? nf(ds.answers.reduce((s, a) => s + a.pts, 0), 0) + ' Pkt' : ds?.answers.length ? 'angefangen' : 'offen'}</em></button></li>`;
+  }).join('') : '<li class="muted">Noch keine früheren Rätsel. Ab morgen findest du hier jedes vergangene Tagesrätsel.</li>';
+}
+$('#archive-list').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) startDaily(b.dataset.d); });
 
 // ---------------- Profil ----------------
 const TYPES = {
