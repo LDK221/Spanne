@@ -1008,6 +1008,7 @@ $('#final-quick').onclick = () => mpSend({ t: 'quick', name: getName() || 'Anony
   if (API) {
     $('#forget-btn').hidden = false;
     $('#legal-links').hidden = false;
+    if (HEALTH && HEALTH.impressum === false) $('#imprint-link').textContent = t('lg.notes');
     renderHome(); syncScore();
     api('api/community').then(r => { COMMUNITY = (r.questions || []).filter(q => q && q.q && Number.isFinite(q.a)); }).catch(() => {});
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

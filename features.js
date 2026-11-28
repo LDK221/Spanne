@@ -71,7 +71,7 @@ export function createFeatures(store) {
     return {
       today, players: todayList.length, avg: todayList.length ? Math.round(todayList.reduce((a, e) => a + e.score, 0) / todayList.length) : 0,
       days, questions, groups: await store.countGroups(), pushSubs: (await store.allPush()).length,
-      openReports: (await store.reports(true)).length, impressum: !!(process.env.IMPRESSUM_NAME && process.env.IMPRESSUM_ANSCHRIFT && process.env.IMPRESSUM_EMAIL), newSubmissions: (await store.submissions('new')).length, store: store.kind, ...extra,
+      openReports: (await store.reports(true)).length, impressum: !!(process.env.IMPRESSUM_NAME && process.env.IMPRESSUM_ANSCHRIFT && process.env.IMPRESSUM_EMAIL), contact: !!process.env.IMPRESSUM_EMAIL, newSubmissions: (await store.submissions('new')).length, store: store.kind, ...extra,
     };
   }
 

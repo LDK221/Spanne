@@ -7,7 +7,9 @@ export function operator() {
   const name = (process.env.IMPRESSUM_NAME || '').trim();
   const addr = (process.env.IMPRESSUM_ANSCHRIFT || '').trim().split(/\s*(?:\||\\n|\n)\s*/).filter(Boolean);
   const email = (process.env.IMPRESSUM_EMAIL || '').trim();
-  return { name, addr, email, complete: !!(name && addr.length && email) };
+  const complete = !!(name && addr.length && email);
+  // Privatmodus: ohne Name und Anschrift ist Spanne eine private Hobbyseite, die Suchmaschinen nicht aufnehmen sollen
+  return { name, addr, email, complete, private: !complete };
 }
 
 function page(title, body, lang = 'de') {
@@ -23,15 +25,16 @@ a{color:inherit}.top{display:inline-block;font:800 24px "Barlow Condensed",sans-
 }
 
 function contactBlock(o) {
-  if (!o.complete) return `<p class="note">Die Angaben zur verantwortlichen Person werden gerade eingetragen.</p>`;
+  if (!o.complete) return o.email ? `<p>Kontakt per E-Mail: <a href="mailto:${esc(o.email)}">${esc(o.email)}</a></p>` : `<p>Fragen und Fehler kannst du direkt im Spiel über „Fehler in dieser Frage melden“ mitteilen.</p>`;
   return `<p>${esc(o.name)}<br>${o.addr.map(esc).join('<br>')}</p><p>E-Mail: <a href="mailto:${esc(o.email)}">${esc(o.email)}</a></p>`;
 }
 
 export function impressum() {
   const o = operator();
-  return page('Impressum', `<h1>Impressum</h1>
-<h2>Angaben gemäß § 5 DDG</h2>${contactBlock(o)}
-<h2>Verantwortlich für den Inhalt</h2><p>${o.complete ? esc(o.name) + ', Anschrift wie oben.' : 'Siehe oben.'}</p>
+  const head = o.private
+    ? `<h1>Hinweise</h1><p>Spanne ist eine <b>private, nicht-geschäftsmäßige Hobbyseite</b> für Freunde und Bekannte. Sie ist kostenlos, enthält keine Werbung und erzielt keine Einnahmen.</p><h2>Kontakt</h2>${contactBlock(o)}`
+    : `<h1>Impressum</h1><h2>Angaben gemäß § 5 DDG</h2>${contactBlock(o)}<h2>Verantwortlich für den Inhalt</h2><p>${esc(o.name)}, Anschrift wie oben.</p>`;
+  return page(o.private ? 'Hinweise' : 'Impressum', `${head}
 <h2>Haftung für Inhalte</h2><p>Die Fragen und Fakten in Spanne wurden sorgfältig zusammengestellt. Für die Richtigkeit, Vollständigkeit und Aktualität kann trotzdem keine Gewähr übernommen werden. Fehler kannst du direkt im Spiel über „Fehler in dieser Frage melden“ mitteilen.</p>
 <h2>Bildnachweise</h2><p>Die Fotos der Foto-Fragen stammen aus den Beständen der Library of Congress (Prints &amp; Photographs Division) und sind gemeinfrei bzw. ohne bekannte Nutzungsbeschränkungen. Die Schriften Barlow und Barlow Condensed stehen unter der SIL Open Font License.</p>
 <p class="muted"><a href="/datenschutz">Datenschutzerklärung</a></p>`);
@@ -41,7 +44,7 @@ export function datenschutz() {
   const o = operator();
   return page('Datenschutz', `<h1>Datenschutzerklärung</h1>
 <p class="muted">Stand: November 2026</p>
-<h2>1. Verantwortlich</h2>${contactBlock(o)}
+<h2>1. Verantwortlich</h2>${o.private ? '<p>Verantwortlich ist der private Betreiber dieser Hobbyseite.</p>' : ''}${contactBlock(o)}
 <h2>2. Das Wichtigste in Kürze</h2>
 <p>Spanne funktioniert ohne Anmeldung, ohne Cookies, ohne Werbung und ohne Analyse- oder Tracking-Werkzeuge. Schriften und Bilder werden vom eigenen Server ausgeliefert, es werden keine Inhalte von Google oder anderen Drittanbietern nachgeladen.</p>
 <h2>3. Hosting und Server-Protokolle</h2>

@@ -155,7 +155,7 @@ function HEAD(req) {
   const proto = req.headers['x-forwarded-proto'] || 'http';
   const base = `${proto}://${host}`;
   const t = 'Spanne – das Schätzspiel', d = 'Tipp keinen Wert, sondern einen Bereich. Je enger, desto mehr Punkte. Daneben gibt es null. Jeden Tag 5 neue Fragen.';
-  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">${operator().private ? '<meta name="robots" content="noindex, nofollow">' : ''}
 <meta property="og:type" content="website"><meta property="og:title" content="${t}"><meta property="og:description" content="${d}">
 <meta property="og:image" content="${base}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${base}/og.png">
@@ -169,6 +169,8 @@ function sendJson(res, code, obj) { res.writeHead(code, { 'content-type': 'appli
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (operator().private) res.setHeader('x-robots-tag', 'noindex, nofollow');
+  if (url.pathname === '/robots.txt') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(operator().private ? 'User-agent: *\nDisallow: /\n' : 'User-agent: *\nAllow: /\n'); }
   let p0 = null;
   const P = url.pathname, Q = k => url.searchParams.get(k);
   try {

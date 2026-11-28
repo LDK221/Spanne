@@ -96,6 +96,11 @@ const get = (p, h = {}) => fetch(U + p, { headers: h }).then(async r => [r.statu
     for (const p of ['impressum', 'datenschutz', 'admin', 'sw.js', 'fonts.css', 'manifest.webmanifest']) assert.equal((await fetch(U + p)).status, 200, p);
     assert.ok(!(await (await fetch(U)).text()).includes('googleapis'), 'Google Fonts eingebunden');
   });
+  await step('Privatmodus: Suchmaschinen ausgesperrt', async () => {
+    const r = await fetch(U); assert.match(r.headers.get('x-robots-tag') || '', /noindex/);
+    assert.match(await (await fetch(U + 'robots.txt')).text(), /Disallow: \//);
+    assert.match(await (await fetch(U + 'impressum')).text(), /private, nicht-geschäftsmäßige Hobbyseite/);
+  });
   await step('Push-Schlüssel und Erinnerungs-Auslöser', async () => {
     const [, k] = await get('api/push/key'); assert.ok(k.key.length > 60);
     const [s] = await get('api/cron/remind'); assert.equal(s, 200);

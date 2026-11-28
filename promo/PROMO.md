@@ -1,5 +1,7 @@
 # Spanne bekannt machen
 
+> **Erst verwenden, wenn ein vollständiges Impressum eingetragen ist** (siehe README, Abschnitt Privatmodus). Im Privatmodus Spanne nur im Freundes- und Bekanntenkreis teilen.
+
 Fertige Texte zum Kopieren. Screenshots liegen in diesem Ordner (`de-*.png` und `en-*.png`, Reihenfolge 1 bis 4).
 Adresse überall: **https://spanne.onrender.com** (falls du eine eigene Domain einrichtest, diese hier ersetzen).
 

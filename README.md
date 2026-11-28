@@ -56,15 +56,15 @@ Unter `/admin` siehst du Spielerzahlen, die Schwierigkeit jeder Frage, gemeldete
 1. Bei Render → **Environment** → **Add Environment Variable**: Key `ADMIN_TOKEN`, Value ein langes Passwort deiner Wahl (mindestens 8 Zeichen).
 2. `https://<deine-seite>/admin` öffnen und das Passwort eingeben. Es wird nur auf deinem Gerät gespeichert.
 
-## Impressum und Datenschutz
+## Impressum, Datenschutz und Privatmodus
 
-Die Seiten `/impressum` und `/datenschutz` sind fertig. Die Angaben zur verantwortlichen Person stehen bewusst **nicht im Code**, sondern in drei Umgebungsvariablen bei Render (Environment → Edit → Add):
+Spanne läuft standardmäßig im **Privatmodus**: als private, nicht-geschäftsmäßige Hobbyseite für Freunde und Bekannte. Suchmaschinen werden gebeten, die Seite nicht aufzunehmen (`robots.txt`, `X-Robots-Tag`), und unter `/impressum` steht ein entsprechender Hinweis statt eines Impressums.
 
-- `IMPRESSUM_NAME`: Vor- und Nachname
-- `IMPRESSUM_ANSCHRIFT`: Anschrift, Zeilen mit `|` trennen, z. B. `Musterstraße 1 | 12345 Musterstadt`
-- `IMPRESSUM_EMAIL`: Kontakt-E-Mail
+Für eine Kontaktmöglichkeit (z. B. für Datenschutz-Anfragen) bei Render die Variable `IMPRESSUM_EMAIL` setzen, am besten mit einem eigenen kostenlosen Postfach nur für Spanne.
 
-Solange sie fehlen, zeigt die Admin-Seite „Impressum fehlt“. Schriften werden vom eigenen Server geladen (nicht von Google). Spielende können im Profil alle eigenen Daten auf dem Server löschen. Die Texte sind ein sorgfältiger Entwurf, aber keine Rechtsberatung.
+**Wichtig:** Im Privatmodus Spanne nicht öffentlich bewerben (Reddit, Daily-Game-Verzeichnisse). Wer das möchte, braucht ein vollständiges Impressum; dann zusätzlich `IMPRESSUM_NAME` und `IMPRESSUM_ANSCHRIFT` setzen (Zeilen mit `|` trennen, z. B. eine Adresse eines Impressum-Dienstes). Sobald alle drei gesetzt sind, schaltet Spanne automatisch in den öffentlichen Modus.
+
+Schriften werden vom eigenen Server geladen (nicht von Google). Spielende können im Profil alle eigenen Daten auf dem Server löschen. Die Texte sind ein sorgfältiger Entwurf, aber keine Rechtsberatung.
 
 ## Tests
 
