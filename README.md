@@ -20,6 +20,9 @@ Du gibst keine Zahl ab, sondern einen **Bereich**. Liegt die richtige Antwort da
 - **Monatssieger** in der Monatsrangliste, mit Abzeichen.
 - **Tägliche Erinnerung** per Push-Nachricht (auf iPhone/iPad nur, wenn Spanne auf dem Home-Bildschirm liegt).
 - **Fragen melden und einreichen**: Spielende melden Fehler oder schlagen Fragen vor. Freigegebene Fragen erscheinen im Training und im Live-Spiel.
+- **Eigenes Quiz**: 3 bis 10 eigene Schätzfragen schreiben (z. B. über Familie oder Verein), per Link teilen, eigene Rangliste. Das Maßband wird automatisch und zufällig verschoben gebaut, damit seine Lage nichts verrät.
+- **Fragen nachjustieren**: Auf der Admin-Seite lassen sich Antwort, Skala und Fakt jeder Frage korrigieren oder Fragen ausblenden, ohne Code. Die Schwierigkeitsliste zeigt, welche Fragen zu leicht oder zu schwer sind.
+- **Offline spielbar**: Nach dem ersten Besuch lädt Spanne aus dem Zwischenspeicher; Tagesrätsel und Training gehen auch ohne Internet.
 - **Profil**: Trefferquote, Breite, Kategorien, Diagramm „Mut gegen Treffer“, Spielertyp und 20 **Abzeichen**.
 - **Deutsch und Englisch**: Sprache wird automatisch erkannt und lässt sich oben umschalten. Alle Fragen sind übersetzt.
 - **Als App aufs Handy**: in Safari Teilen → „Zum Home-Bildschirm“.

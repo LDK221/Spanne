@@ -19,7 +19,8 @@
   </nav>
 </header>
 
-<main>
+<a class="skip" href="#main">Zum Inhalt</a>
+<main id="main" tabindex="-1">
   <!-- ============ START ============ -->
   <section id="v-home" class="view band">
     <div class="hero">
@@ -72,7 +73,7 @@
   <section id="v-play" class="view band" hidden>
     <div class="playbar">
       <button class="link" data-go="home" data-i18n="play.back"></button>
-      <div class="dots" id="dots"></div>
+      <div class="dots" id="dots" role="img" aria-label="Fortschritt"></div>
       <div class="scorebox"><span class="muted" data-i18n="play.points"></span> <b id="play-score">0</b></div>
     </div>
     <div class="qwrap">
@@ -86,7 +87,7 @@
       <button class="joker" id="joker-btn" aria-pressed="false" hidden><span class="jk" data-i18n="play.joker"></span><span class="muted small" data-i18n="play.jokerHint"></span></button>
       <button class="btn primary big" id="lock-btn" data-i18n="play.lock"></button>
     </div>
-    <div class="result" id="play-result" hidden>
+    <div class="result" id="play-result" hidden aria-live="polite">
       <div class="res-head"><b id="res-verdict"></b><span class="res-pts" id="res-pts"></span></div>
       <p class="res-ans" id="res-ans"></p>
       <p class="res-fact" id="res-fact"></p>
@@ -324,7 +325,7 @@
     <div class="qwrap"><span class="cat" id="mp-cat"></span><figure class="photo" id="mp-photo" hidden><img alt=""><figcaption></figcaption></figure><h2 class="question" id="mp-q"></h2></div>
     <div class="tape-host" id="mp-tape"></div>
     <div class="readout" id="mp-readout"></div>
-    <p class="hint" id="mp-hint"></p>
+    <p class="hint" id="mp-hint" aria-live="polite"></p>
     <div class="controls"><button class="btn primary big" id="mp-lock"></button></div>
     <div class="result" id="mp-result" hidden><p class="res-ans" id="mp-ans"></p><p class="res-fact" id="mp-fact"></p></div>
     <ul class="scores" id="mp-scores"></ul>

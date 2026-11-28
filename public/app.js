@@ -143,8 +143,7 @@ class Tape {
     if (!this.q) return;
     const q = this.q, pl = toPos(q, this.lo) * 100, ph = toPos(q, this.hi) * 100;
     this.jaws.lo.style.left = pl + '%'; this.jaws.hi.style.left = ph + '%';
-    this.jaws.lo.setAttribute('aria-valuetext', withUnit(q, fmtVal(q, this.lo)));
-    this.jaws.hi.setAttribute('aria-valuetext', withUnit(q, fmtVal(q, this.hi)));
+    for (const [k, p] of [['lo', pl], ['hi', ph]]) { const j = this.jaws[k]; j.setAttribute('aria-valuetext', withUnit(q, fmtVal(q, this[k]))); j.setAttribute('aria-valuemin', '0'); j.setAttribute('aria-valuemax', '100'); j.setAttribute('aria-valuenow', String(Math.round(p))); }
     const tr = this.track;
     tr.querySelector('.win').style.cssText = `left:${pl}%;width:${ph - pl}%`;
     tr.querySelector('.shade.l').style.width = pl + '%';
@@ -396,7 +395,9 @@ function loadQ() {
 function renderDots() {
   const box = $('#dots');
   if (solo.mode === 'daily' || solo.mode === 'quiz') box.innerHTML = solo.qs.map((_, i) => { const a = solo.ds.answers[i]; return `<i class="${a ? (a.hit ? 'hit' : 'miss') : i === solo.idx ? 'now' : ''}" title="${esc(t('play.question', { n: i + 1 }))}"></i>`; }).join('');
-  else box.innerHTML = solo.trainHist.slice(-8).map(h => `<i class="${h ? 'hit' : 'miss'}"></i>`).join('') + '<i class="now"></i>';
+  box.setAttribute('aria-label', solo.mode === 'train' ? '' : `${(solo.ds?.answers.length || 0)} / ${solo.qs.length}`);
+  if (solo.mode === 'daily' || solo.mode === 'quiz') return;
+  box.innerHTML = solo.trainHist.slice(-8).map(h => `<i class="${h ? 'hit' : 'miss'}"></i>`).join('') + '<i class="now"></i>';
 }
 $('#joker-btn').onclick = () => { solo.joker = !solo.joker; $('#joker-btn').setAttribute('aria-pressed', String(solo.joker)); updReadout(); };
 $('#lock-btn').onclick = () => lockSolo();
