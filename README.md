@@ -56,6 +56,24 @@ Unter `/admin` siehst du Spielerzahlen, die Schwierigkeit jeder Frage, gemeldete
 1. Bei Render → **Environment** → **Add Environment Variable**: Key `ADMIN_TOKEN`, Value ein langes Passwort deiner Wahl (mindestens 8 Zeichen).
 2. `https://<deine-seite>/admin` öffnen und das Passwort eingeben. Es wird nur auf deinem Gerät gespeichert.
 
+## Impressum und Datenschutz
+
+Die Seiten `/impressum` und `/datenschutz` sind fertig. Die Angaben zur verantwortlichen Person stehen bewusst **nicht im Code**, sondern in drei Umgebungsvariablen bei Render (Environment → Edit → Add):
+
+- `IMPRESSUM_NAME`: Vor- und Nachname
+- `IMPRESSUM_ANSCHRIFT`: Anschrift, Zeilen mit `|` trennen, z. B. `Musterstraße 1 | 12345 Musterstadt`
+- `IMPRESSUM_EMAIL`: Kontakt-E-Mail
+
+Solange sie fehlen, zeigt die Admin-Seite „Impressum fehlt“. Schriften werden vom eigenen Server geladen (nicht von Google). Spielende können im Profil alle eigenen Daten auf dem Server löschen. Die Texte sind ein sorgfältiger Entwurf, aber keine Rechtsberatung.
+
+## Tests
+
+```bash
+npm test
+```
+
+Startet einen eigenen Testserver und prüft Fragen, Tagesplan, Schnittstellen, Live-Spiel und die Website im Browser (Playwright). Auf GitHub laufen die Tests bei jedem Update automatisch (`.github/workflows/tests.yml`).
+
 ## Tägliche Erinnerung
 
 Die Erinnerung verschickt der Server, wenn `/api/cron/remind` aufgerufen wird (frühestens ab 18 Uhr, höchstens einmal pro Tag, nur an Abonnenten ohne heutiges Ergebnis). Den Aufruf übernimmt der GitHub-Workflow `.github/workflows/erinnerung.yml` jeden Abend; er weckt dabei auch den schlafenden Render-Dienst. Die Schlüssel für Push-Nachrichten erzeugt der Server selbst und speichert sie in der Datenbank.

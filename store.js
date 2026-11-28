@@ -62,6 +62,12 @@ async function pgStore(url) {
     async savePush(sub, pid, lang) { await q('insert into push (endpoint, pid, sub, lang, t) values ($1,$2,$3,$4,$5) on conflict (endpoint) do update set pid = excluded.pid, sub = excluded.sub, lang = excluded.lang', [sub.endpoint, pid, JSON.stringify(sub), lang, Date.now()]); },
     async removePush(endpoint) { await q('delete from push where endpoint = $1', [endpoint]); },
     async allPush() { return q('select endpoint, pid, sub, lang from push'); },
+    async forget(pid) {
+      await q('delete from scores where pid = $1', [pid]); await q('delete from players where pid = $1', [pid]);
+      await q('delete from members where pid = $1', [pid]); await q('delete from push where pid = $1', [pid]);
+      await q('delete from reports where pid = $1', [pid]);
+      await q("delete from submissions where pid = $1 and status <> 'ok'", [pid]); await q("update submissions set pid = null, name = 'Anonym' where pid = $1", [pid]);
+    },
     async getKV(k) { return (await q('select v from kv where k = $1', [k]))[0]?.v ?? null; },
     async setKV(k, v) { await q('insert into kv (k, v) values ($1,$2) on conflict (k) do update set v = excluded.v', [k, v]); },
   };
@@ -122,6 +128,15 @@ function fileStore(dataDir) {
     async savePush(sub, pid, lang) { db.push[sub.endpoint] = { endpoint: sub.endpoint, pid, sub, lang, t: Date.now() }; save(); },
     async removePush(endpoint) { delete db.push[endpoint]; save(); },
     async allPush() { return Object.values(db.push); },
+    async forget(pid) {
+      for (const d of Object.values(db.scores)) delete d[pid];
+      delete db.players[pid];
+      for (const m of Object.values(db.members)) delete m[pid];
+      for (const [e, s] of Object.entries(db.push)) if (s.pid === pid) delete db.push[e];
+      db.reports = db.reports.filter(r => r.pid !== pid);
+      db.submissions = db.submissions.filter(x => x.pid !== pid || x.status === 'ok').map(x => x.pid === pid ? { ...x, pid: null, name: 'Anonym' } : x);
+      save();
+    },
     async getKV(k) { return db.kv[k] ?? null; },
     async setKV(k, v) { db.kv[k] = v; save(); },
   };

@@ -71,7 +71,7 @@ export function createFeatures(store) {
     return {
       today, players: todayList.length, avg: todayList.length ? Math.round(todayList.reduce((a, e) => a + e.score, 0) / todayList.length) : 0,
       days, questions, groups: await store.countGroups(), pushSubs: (await store.allPush()).length,
-      openReports: (await store.reports(true)).length, newSubmissions: (await store.submissions('new')).length, store: store.kind, ...extra,
+      openReports: (await store.reports(true)).length, impressum: !!(process.env.IMPRESSUM_NAME && process.env.IMPRESSUM_ANSCHRIFT && process.env.IMPRESSUM_EMAIL), newSubmissions: (await store.submissions('new')).length, store: store.kind, ...extra,
     };
   }
 
@@ -103,6 +103,13 @@ export function createFeatures(store) {
         const data = { cat: CAT_ORDER.includes(b.cat) ? b.cat : 'viele', q: cut(b.q, 200), a, unit: cut(b.unit, 20), fact: cut(b.fact, 400), source: cut(b.source, 300) };
         if (data.q.length < 10 || !Number.isFinite(a)) return sendJson(res, 400, { error: 'input' });
         await store.addSubmission(b.pid, cut(b.name, 16) || 'Anonym', data);
+        return sendJson(res, 200, { ok: true });
+      }
+      // Alle Daten zu einer Spieler-Kennung löschen (Art. 17 DSGVO)
+      if (P === '/api/forget' && req.method === 'POST') {
+        const b = await readBody(req);
+        if (!isPid(b.pid)) return sendJson(res, 400, { error: 'pid' });
+        await store.forget(b.pid); await loadCommunity();
         return sendJson(res, 200, { ok: true });
       }
       if (P === '/api/community' && req.method === 'GET') return sendJson(res, 200, { questions: community });

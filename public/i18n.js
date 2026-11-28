@@ -106,6 +106,7 @@ const DE = {
   'sb.cat': 'Kategorie', 'sb.q': 'Frage', 'sb.qPh': 'z. B. Wie hoch ist der Kölner Dom?', 'sb.a': 'Richtige Antwort (Zahl)', 'sb.unit': 'Einheit', 'sb.unitPh': 'z. B. m, km, Jahre', 'sb.fact': 'Spannender Fakt dazu', 'sb.source': 'Quelle (Link)',
   'sb.send': 'Frage einreichen', 'sb.thanks': 'Danke! Deine Frage wird geprüft.', 'sb.error': 'Bitte wähle eine Kategorie und fülle Frage und Antwort aus.', 'sb.limit': 'Für heute hast du genug Fragen eingereicht. Danke!', 'sb.offline': 'Fragen einreichen geht nur auf der Spanne-Seite mit Server.',
   'cm.by': 'Community-Frage von {n}',
+  'lg.privacy': 'Datenschutz', 'pr.forget': 'Meine Daten auf dem Server löschen', 'pr.forgetConfirm': 'Wirklich alle Ergebnisse, deinen Namen, Gruppen und Erinnerungen auf dem Server löschen? Nochmal tippen.', 'pr.forgetDone': 'Deine Daten auf dem Server wurden gelöscht.', 'pr.forgetErr': 'Löschen hat nicht geklappt. Versuch es später nochmal.',
   'rules.7': '<b>Serien-Schutz.</b> Pro Woche darf ein Tag fehlen, ohne dass deine Serie reißt. Zwei Tage hintereinander verpasst beendet sie aber.',
   'bc': 'v. Chr.', 'bcShort': 'v.', 'k': 'Tsd', 'M': 'Mio', 'B': 'Mrd',
 };
@@ -217,6 +218,7 @@ const EN = {
   'sb.cat': 'Category', 'sb.q': 'Question', 'sb.qPh': 'e.g. How tall is Cologne Cathedral?', 'sb.a': 'Correct answer (number)', 'sb.unit': 'Unit', 'sb.unitPh': 'e.g. m, km, years', 'sb.fact': 'An interesting fact about it', 'sb.source': 'Source (link)',
   'sb.send': 'Submit question', 'sb.thanks': 'Thanks! Your question will be reviewed.', 'sb.error': 'Please choose a category and fill in the question and the answer.', 'sb.limit': 'You’ve submitted enough questions for today. Thank you!', 'sb.offline': 'Submitting questions only works on the Spanne site with its server.',
   'cm.by': 'Community question by {n}',
+  'lg.privacy': 'Privacy', 'pr.forget': 'Delete my data on the server', 'pr.forgetConfirm': 'Really delete all your results, your name, groups and reminders on the server? Tap again.', 'pr.forgetDone': 'Your data on the server has been deleted.', 'pr.forgetErr': 'Deleting didn’t work. Please try again later.',
   'rules.7': '<b>Streak shield.</b> You may miss one day per week without breaking your streak. Missing two days in a row ends it.',
   'bc': 'BC', 'bcShort': 'BC', 'k': 'k', 'M': 'M', 'B': 'B',
 };

@@ -3,8 +3,7 @@
 <meta name="description" content="SPANNE – das tägliche Schätzspiel, bei dem du auf dein eigenes Wissen wettest. Je enger deine Spanne, desto mehr Punkte.">
 <meta name="theme-color" content="#ffd400">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffd400'/%3E%3Cpath d='M18 14v36M46 14v36' stroke='%23111' stroke-width='7' stroke-linecap='round'/%3E%3Cpath d='M18 32h28' stroke='%23e4002b' stroke-width='5'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="style.css">
 
 <header class="top band">
@@ -189,7 +188,7 @@
       <div class="panel"><h3 data-i18n="pr.scatter"></h3><div class="fig" id="pfig"></div><p class="muted small" data-i18n="pr.scatterNote"></p></div>
     </div>
     <div class="panel"><h3 data-i18n="pr.days"></h3><div id="pdays"></div></div>
-    <div class="row"><button class="btn" id="reset-profile" data-i18n="pr.reset"></button><span class="muted small" id="reset-msg"></span></div>
+    <div class="row"><button class="btn" id="reset-profile" data-i18n="pr.reset"></button><button class="btn" id="forget-btn" data-i18n="pr.forget" hidden></button><span class="muted small" id="reset-msg"></span></div>
   </section>
 
   <!-- ============ ARCHIV ============ -->
@@ -306,6 +305,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<footer class="foot band"><span id="foot-count"></span><button class="link small" data-go="submit" data-i18n="sb.link"></button><span class="muted" id="netstate"></span></footer>
+<footer class="foot band"><span id="foot-count"></span><span class="legal" id="legal-links" hidden><a href="/impressum">Impressum</a> · <a href="/datenschutz" data-i18n="lg.privacy">Datenschutz</a></span><button class="link small" data-go="submit" data-i18n="sb.link"></button><span class="muted" id="netstate"></span></footer>
 
 <script type="module" src="app.js"></script>

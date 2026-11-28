@@ -1,0 +1,169 @@
+// Automatische Tests für Spanne: startet einen eigenen Server und prüft Fragen, Schnittstellen, Live-Spiel und Website im Browser.
+// Aufruf: npm test
+const { spawn } = require('node:child_process');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const ROOT = path.join(__dirname, '..');
+const PORT = 3990 + Math.floor(Math.random() * 9);
+const U = `http://localhost:${PORT}/`;
+const TOKEN = 'test-admin-token';
+let failed = 0, passed = 0;
+async function step(name, fn) {
+  try { await fn(); passed++; console.log('  ✓', name); }
+  catch (e) { failed++; console.log('  ✗', name, '\n    ', e.message.split('\n').join('\n     ')); }
+}
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const post = (p, b, h = {}) => fetch(U + p, { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(b) }).then(async r => [r.status, await r.json().catch(() => ({}))]);
+const get = (p, h = {}) => fetch(U + p, { headers: h }).then(async r => [r.status, await r.json().catch(() => ({}))]);
+
+(async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'spanne-test-'));
+  const env = { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, ADMIN_TOKEN: TOKEN, DATABASE_URL: '' };
+  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let log = ''; srv.stdout.on('data', d => log += d); srv.stderr.on('data', d => log += d);
+  for (let i = 0; i < 50 && !log.includes('läuft'); i++) await new Promise(r => setTimeout(r, 100));
+  const Q = await import(path.join(ROOT, 'public/questions.js'));
+  const WS = require(path.join(ROOT, 'node_modules/ws'));
+
+  console.log('Fragen');
+  await step('alle Antworten liegen auf ihrer Skala', () => {
+    for (const q of Q.QUESTIONS) {
+      assert.ok(q.a >= q.min && q.a <= q.max, `Frage ${q.id} außerhalb: ${q.q}`);
+      if (q.scale === 'log') assert.ok(q.min > 0, `Frage ${q.id} log mit min <= 0`);
+      assert.ok(q.q && q.fact, `Frage ${q.id} ohne Text oder Fakt`);
+    }
+  });
+  await step('Tagesrätsel #1 ist unverändert', () => assert.deepEqual(Q.dailyQuestions('2026-11-28').map(q => q.id), [51, 96, 117, 129, 146]));
+  await step('Tagesrätsel #2 ist unverändert', () => assert.deepEqual(Q.dailyQuestions('2026-11-29').map(q => q.id), [10, 16, 92, 154, 133]));
+  await step('nächste 90 Tage: je 5 verschiedene Fragen, Themen-Tage stimmen', () => {
+    for (let d = 1; d <= 90; d++) {
+      const ds = new Date(Date.parse('2026-11-28T12:00:00Z') + d * 864e5).toISOString().slice(0, 10);
+      const qs = Q.dailyQuestions(ds);
+      assert.equal(new Set(qs.map(q => q.id)).size, 5, ds);
+      const plan = Q.dailyPlan(ds);
+      if (plan.kind === 'theme') assert.ok(qs.every(q => q.theme === plan.theme), ds + ' Thema');
+    }
+  });
+  await step('Fotodateien vorhanden', () => { for (const q of Q.QUESTIONS.filter(q => q.img)) assert.ok(fs.existsSync(path.join(ROOT, 'public', q.img)), q.img); });
+  await step('englische Texte für alle Grundfragen', async () => {
+    const { EN } = await import(path.join(ROOT, 'public/questions_en.js'));
+    for (const q of Q.QUESTIONS) if (!q.img && !q.q_en) assert.ok(EN[q.id]?.q, `EN fehlt für ${q.id}`);
+  });
+
+  console.log('Schnittstellen');
+  const d = today(), qs = Q.dailyQuestions(d);
+  const answers = w => qs.map(q => ({ id: q.id, lo: q.scale === 'lin' ? q.a - w : q.a / (1 + w), hi: q.scale === 'lin' ? q.a + w : q.a * (1 + w) }));
+  await step('Ergebnis einreichen, Server rechnet nach', async () => {
+    const [s, b] = await post('api/score', { date: d, pid: 'test-pid-anna', name: 'Anna', grid: 'x', answers: answers(1), score: 999999 });
+    assert.equal(s, 200); assert.equal(b.count, 1); assert.ok(b.top[0].score > 2000 && b.top[0].score <= 5000, 'Punkte ' + b.top[0].score);
+  });
+  await step('manipuliertes Ergebnis wird abgelehnt', async () => {
+    const bad = answers(1); bad[0].id = 99999;
+    const [s] = await post('api/score', { date: d, pid: 'test-pid-evil', name: 'X', answers: bad }); assert.equal(s, 400);
+  });
+  await step('Gruppe gründen, beitreten, Wochenliga', async () => {
+    const [, g] = await post('api/group', { action: 'create', name: 'Testgruppe', pid: 'test-pid-anna', pname: 'Anna' });
+    assert.match(g.code, /^[A-Z0-9]{6}$/);
+    assert.equal((await post('api/group', { action: 'join', code: g.code, pid: 'test-pid-ben1', pname: 'Ben' }))[0], 200);
+    const [, v] = await get(`api/group?code=${g.code}&date=${d}&pid=test-pid-ben1`);
+    assert.equal(v.members.length, 2); assert.ok(v.isMember); assert.equal(v.members[0].name, 'Anna');
+  });
+  await step('Wochen- und Monatsrangliste', async () => {
+    const [, w] = await get(`api/ranking?period=week&date=${d}&pid=test-pid-anna`); assert.equal(w.me.rank, 1);
+    const [, m] = await get(`api/ranking?period=month&date=${d}`); assert.equal(m.count, 1);
+  });
+  await step('Frage melden und einreichen, Admin sieht beides', async () => {
+    assert.equal((await post('api/report', { qid: 51, reason: 'answer', note: 'Test', pid: 'test-pid-ben1' }))[0], 200);
+    assert.equal((await post('api/submit', { pid: 'test-pid-ben1', name: 'Ben', cat: 'gross', q: 'Wie hoch ist der Testturm?', a: '120', unit: 'm', fact: 'Test.' }))[0], 200);
+    assert.equal((await get('api/admin/stats'))[0], 401);
+    const [s, st] = await get('api/admin/stats', { 'x-admin-token': TOKEN }); assert.equal(s, 200);
+    assert.equal(st.openReports, 1); assert.equal(st.newSubmissions, 1);
+  });
+  await step('Einreichung freigeben, erscheint als Community-Frage', async () => {
+    const [, l] = await get('api/admin/submissions?status=new', { 'x-admin-token': TOKEN });
+    const [s] = await post('api/admin/submission', { id: l.submissions[0].id, action: 'approve', data: { ...l.submissions[0].data, min: 1, max: 10000, scale: 'log' } }, { 'x-admin-token': TOKEN });
+    assert.equal(s, 200);
+    const [, c] = await get('api/community'); assert.equal(c.questions.length, 1);
+  });
+  await step('Impressum, Datenschutz und Admin-Seite erreichbar', async () => {
+    for (const p of ['impressum', 'datenschutz', 'admin', 'sw.js', 'fonts.css', 'manifest.webmanifest']) assert.equal((await fetch(U + p)).status, 200, p);
+    assert.ok(!(await (await fetch(U)).text()).includes('googleapis'), 'Google Fonts eingebunden');
+  });
+  await step('Push-Schlüssel und Erinnerungs-Auslöser', async () => {
+    const [, k] = await get('api/push/key'); assert.ok(k.key.length > 60);
+    const [s] = await get('api/cron/remind'); assert.equal(s, 200);
+  });
+  await step('eigene Daten löschen', async () => {
+    assert.equal((await post('api/forget', { pid: 'test-pid-ben1' }))[0], 200);
+    const [, st] = await get('api/admin/stats', { 'x-admin-token': TOKEN }); assert.equal(st.openReports, 0);
+  });
+
+  console.log('Live-Spiel');
+  await step('Raum erstellen, beitreten, Runde spielen', async () => {
+    const client = () => new Promise(res => { const ws = new WS(`ws://localhost:${PORT}/ws`); ws.states = []; ws.on('message', m => { const x = JSON.parse(m); if (x.t === 'state') ws.states.push(x.room); }); ws.on('open', () => res(ws)); });
+    const wait = (ws, f, ms = 4000) => new Promise((res, rej) => { const t0 = Date.now(); const i = setInterval(() => { const s = ws.states.at(-1); if (s && f(s)) { clearInterval(i); res(s); } else if (Date.now() - t0 > ms) { clearInterval(i); rej(new Error('Zeitüberschreitung')); } }, 30); });
+    const a = await client(), b = await client();
+    a.send(JSON.stringify({ t: 'create', name: 'A', pid: 'ws-pid-aaaa' }));
+    const code = (await wait(a, s => s.code)).code;
+    b.send(JSON.stringify({ t: 'join', code, name: 'B', pid: 'ws-pid-bbbb' }));
+    await wait(a, s => s.players.length === 2);
+    a.send(JSON.stringify({ t: 'start' }));
+    const s1 = await wait(a, s => s.phase === 'set');
+    for (const ws of [a, b]) { ws.send(JSON.stringify({ t: 'range', lo: s1.q.min, hi: s1.q.max })); ws.send(JSON.stringify({ t: 'lock' })); }
+    await wait(a, s => s.phase === 'squeeze');
+    for (const ws of [a, b]) ws.send(JSON.stringify({ t: 'lock' }));
+    const r = await wait(a, s => s.phase === 'result');
+    assert.ok(Number.isFinite(r.q.a), 'Antwort wird aufgedeckt');
+    a.close(); b.close();
+  });
+
+  console.log('Browser');
+  let chromium;
+  try { ({ chromium } = require('playwright')); } catch { console.log('  (Playwright nicht installiert, Browser-Tests übersprungen)'); }
+  if (chromium) {
+    const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
+    const errs = [];
+    const page = async (opts = {}) => { const c = await browser.newContext({ viewport: { width: 390, height: 844 }, ...opts }); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); return p; };
+    await step('Startseite Deutsch und Englisch', async () => {
+      const de = await page({ locale: 'de-DE' }); await de.goto(U); await de.waitForTimeout(800);
+      assert.match(await de.textContent('h1'), /Wie sicher/);
+      const en = await page({ locale: 'en-US' }); await en.goto(U); await en.waitForTimeout(800);
+      assert.match(await en.textContent('h1'), /How sure/);
+      assert.equal(await de.evaluate(() => document.documentElement.scrollWidth), 390, 'kein seitliches Scrollen');
+    });
+    let duelLink;
+    await step('Tagesrätsel spielen, Herausforderung erstellen', async () => {
+      const p = await page({ locale: 'de-DE' }); await p.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: U });
+      await p.goto(U); await p.waitForTimeout(800); await p.click('#daily-btn');
+      for (let i = 0; i < 5; i++) { await p.click('#lock-btn'); await p.click('#next-btn'); }
+      await p.waitForTimeout(500);
+      assert.ok(Number((await p.textContent('#end-score')).replace(/\D/g, '')) > 0);
+      await p.fill('#name-input', 'Testi'); await p.click('#name-form .btn'); await p.waitForTimeout(500);
+      assert.match(await p.textContent('#rankline'), /Platz/);
+      await p.click('#duel-btn'); await p.waitForTimeout(300);
+      duelLink = (await p.evaluate(() => navigator.clipboard.readText())).split('\n').pop();
+      assert.match(duelLink, /#duell-/);
+    });
+    await step('Herausforderung annehmen und vergleichen', async () => {
+      const p = await page({ locale: 'de-DE' }); await p.goto(duelLink); await p.waitForTimeout(900);
+      assert.match(await p.textContent('#duel-intro'), /Testi/);
+      await p.click('#duel-play');
+      for (let i = 0; i < 5; i++) { await p.click('#lock-btn'); await p.click('#next-btn'); }
+      await p.waitForTimeout(500);
+      assert.match(await p.textContent('#end-duel h3'), /Du gegen Testi/);
+    });
+    await step('Admin-Seite mit Passwort', async () => {
+      const p = await page(); await p.goto(U + 'admin'); await p.fill('#token', TOKEN); await p.click('#login-form button'); await p.waitForTimeout(800);
+      assert.match(await p.textContent('#kpis'), /Spielende heute/);
+    });
+    await step('keine Fehler in der Browser-Konsole', () => assert.deepEqual(errs, []));
+    await browser.close();
+  }
+
+  srv.kill(); fs.rmSync(dataDir, { recursive: true, force: true });
+  console.log(`\n${passed} bestanden, ${failed} fehlgeschlagen`);
+  process.exit(failed ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

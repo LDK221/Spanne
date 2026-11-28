@@ -330,3 +330,4 @@ textarea{resize:vertical}
 .lastmonth{font-weight:600;background:var(--panel);border-radius:12px;padding:10px 14px}
 .push-panel .btn{margin-top:4px}
 .foot .link{padding:0}
+.foot .legal a{color:inherit}

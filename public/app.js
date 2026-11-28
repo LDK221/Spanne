@@ -837,6 +837,19 @@ $('#reset-profile').onclick = () => {
   resetArm = false; $('#reset-msg').textContent = t('pr.resetDone'); renderProfile();
 };
 
+// Alle Daten zur eigenen Spieler-Kennung auf dem Server löschen
+let forgetArm = false;
+$('#forget-btn').onclick = async () => {
+  if (!forgetArm) { forgetArm = true; $('#reset-msg').textContent = t('pr.forgetConfirm'); setTimeout(() => { forgetArm = false; }, 5000); return; }
+  forgetArm = false;
+  try {
+    try { const reg = await navigator.serviceWorker?.getRegistration(); const sub = await reg?.pushManager.getSubscription(); await sub?.unsubscribe(); } catch {}
+    await api('api/forget', { pid: pid() });
+    store.set('groups', []); Object.keys(localStorage).filter(k => k.startsWith('spanne.sent.')).forEach(k => localStorage.removeItem(k));
+    $('#reset-msg').textContent = t('pr.forgetDone'); renderPush();
+  } catch { $('#reset-msg').textContent = t('pr.forgetErr'); }
+};
+
 // ---------------- Mehrspieler ----------------
 const mp = { ws: null, room: null, you: null, offset: 0, key: '', code: null, retries: 0, leaving: false, sendT: 0, pending: null, phaseDur: 1, counted: '' };
 const mpTape = new Tape($('#mp-tape'), { onChange: (lo, hi) => { mpRead(); mpSendRange(lo, hi); }, onCommit: (lo, hi) => mpSendRange(lo, hi, true) });
@@ -993,6 +1006,8 @@ $('#final-quick').onclick = () => mpSend({ t: 'quick', name: getName() || 'Anony
   show('home');
   API = await checkServer();
   if (API) {
+    $('#forget-btn').hidden = false;
+    $('#legal-links').hidden = false;
     renderHome(); syncScore();
     api('api/community').then(r => { COMMUNITY = (r.questions || []).filter(q => q && q.q && Number.isFinite(q.a)); }).catch(() => {});
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

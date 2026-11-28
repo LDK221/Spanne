@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Spanne Admin</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="fonts.css">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#111,#f3f3f0);--muted:light-dark(#5b5b55,#a9a9a2);--line:light-dark(#e4e4de,#2b2b28);--panel:light-dark(#f6f6f2,#1a1a18);--tape:#ffd400;--red:light-dark(#e4002b,#ff4d5e);--green:light-dark(#00875a,#3ccf91)}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
@@ -76,6 +76,7 @@ async function load() {
     $('#login').hidden = true; $('#app').hidden = false;
     $('#stamp').textContent = 'Stand ' + new Date().toLocaleTimeString('de-DE');
     const k = [[s.players, 'Spielende heute'], [nf(s.avg), 'Ø Punkte heute'], [s.groups, 'Gruppen'], [s.pushSubs, 'Erinnerungs-Abos'], [s.rooms, 'Live-Räume jetzt'], [s.openReports, 'offene Meldungen'], [s.newSubmissions, 'neue Einreichungen'], [s.store, 'Speicher']];
+    if (!s.impressum) k.unshift(['fehlt', 'Impressum-Angaben (siehe README)']);
     $('#kpis').innerHTML = k.map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
     const max = Math.max(1, ...s.days.map(d => d.players));
     $('#bars').innerHTML = s.days.map(d => `<div><span>${d.players || ''}</span><i style="height:${Math.max(2, d.players / max * 100)}%"></i><span>${d.date.slice(8)}.${d.date.slice(5, 7)}.</span></div>`).join('');

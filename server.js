@@ -7,6 +7,7 @@ import { WebSocketServer } from 'ws';
 import { QUESTIONS, CAT_ORDER, scoreRange, shuffle, rng, dailyQuestions } from './public/questions.js';
 import { createStore } from './store.js';
 import { createFeatures } from './features.js';
+import { impressum, datenschutz, operator } from './legal.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(__dirname, 'public');
@@ -162,7 +163,7 @@ function HEAD(req) {
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Spanne">
 </head><body>`;
 }
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
 function sendJson(res, code, obj) { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); }
 
@@ -171,7 +172,7 @@ const server = http.createServer(async (req, res) => {
   let p0 = null;
   const P = url.pathname, Q = k => url.searchParams.get(k);
   try {
-    if (P === '/api/health') return sendJson(res, 200, { ok: true, rooms: rooms.size, waiting: quickWaiting(), store: store.kind });
+    if (P === '/api/health') return sendJson(res, 200, { ok: true, rooms: rooms.size, waiting: quickWaiting(), store: store.kind, impressum: operator().complete });
     if (P === '/api/leaderboard' && req.method === 'GET') {
       if (!isDate(Q('date'))) return sendJson(res, 400, { error: 'date' });
       return sendJson(res, 200, await leaderboard(Q('date'), Q('pid')));
@@ -193,6 +194,8 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (P === '/admin' || P === '/admin/') { p0 = '/admin.html'; }
+    if (/^\/(impressum|imprint)\/?$/.test(P)) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(impressum()); }
+    if (/^\/(datenschutz|privacy)\/?$/.test(P)) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(datenschutz()); }
   } catch (e) { console.error(e); return sendJson(res, 500, { error: 'server' }); }
 
   // statische Dateien
