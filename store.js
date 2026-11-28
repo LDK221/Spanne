@@ -29,6 +29,8 @@ async function pgStore(url) {
     create table if not exists submissions (id serial primary key, pid text, name text, data jsonb, status text default 'new', t bigint);
     create table if not exists push (endpoint text primary key, pid text, sub jsonb, lang text, t bigint);
     create table if not exists kv (k text primary key, v text);
+    create table if not exists quizzes (code text primary key, title text, pid text, name text, data jsonb, t bigint);
+    create table if not exists quiz_results (code text not null, pid text not null, name text, score int, answers jsonb, t bigint, primary key (code, pid));
   `);
   const q = (sql, args) => pool.query(sql, args).then(r => r.rows);
   console.log('Speicher: Postgres (dauerhaft)');
@@ -62,7 +64,13 @@ async function pgStore(url) {
     async savePush(sub, pid, lang) { await q('insert into push (endpoint, pid, sub, lang, t) values ($1,$2,$3,$4,$5) on conflict (endpoint) do update set pid = excluded.pid, sub = excluded.sub, lang = excluded.lang', [sub.endpoint, pid, JSON.stringify(sub), lang, Date.now()]); },
     async removePush(endpoint) { await q('delete from push where endpoint = $1', [endpoint]); },
     async allPush() { return q('select endpoint, pid, sub, lang from push'); },
+    async createQuiz(code, title, pid, name, data) { await q('insert into quizzes (code, title, pid, name, data, t) values ($1,$2,$3,$4,$5,$6)', [code, title, pid, name, JSON.stringify(data), Date.now()]); },
+    async getQuiz(code) { return (await q('select code, title, pid, name, data, t from quizzes where code = $1', [code]))[0] || null; },
+    async addQuizResult(code, pid, name, score, answers) { return (await q('insert into quiz_results (code, pid, name, score, answers, t) values ($1,$2,$3,$4,$5,$6) on conflict do nothing returning pid', [code, pid, name, score, JSON.stringify(answers), Date.now()])).length > 0; },
+    async quizResults(code) { return q('select pid, name, score, answers, t from quiz_results where code = $1 order by score desc, t asc', [code]); },
+    async countQuizzes(pid, since) { return Number((await q('select count(*) as n from quizzes where pid = $1 and t > $2', [pid, since]))[0].n); },
     async forget(pid) {
+      await q('delete from quiz_results where pid = $1', [pid]); await q('delete from quiz_results where code in (select code from quizzes where pid = $1)', [pid]); await q('delete from quizzes where pid = $1', [pid]);
       await q('delete from scores where pid = $1', [pid]); await q('delete from players where pid = $1', [pid]);
       await q('delete from members where pid = $1', [pid]); await q('delete from push where pid = $1', [pid]);
       await q('delete from reports where pid = $1', [pid]);
@@ -76,7 +84,7 @@ async function pgStore(url) {
 // ---------------- Datei ----------------
 function fileStore(dataDir) {
   const file = path.join(dataDir, 'store.json');
-  let db = { scores: {}, players: {}, groups: {}, members: {}, reports: [], submissions: [], push: {}, kv: {} };
+  let db = { scores: {}, players: {}, groups: {}, members: {}, reports: [], submissions: [], push: {}, kv: {}, quizzes: {}, quizResults: {} };
   try { db = { ...db, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch {}
   // alte Bestenliste (scores.json aus Version 1) übernehmen
   try {
@@ -128,7 +136,14 @@ function fileStore(dataDir) {
     async savePush(sub, pid, lang) { db.push[sub.endpoint] = { endpoint: sub.endpoint, pid, sub, lang, t: Date.now() }; save(); },
     async removePush(endpoint) { delete db.push[endpoint]; save(); },
     async allPush() { return Object.values(db.push); },
+    async createQuiz(code, title, pid, name, data) { db.quizzes[code] = { code, title, pid, name, data, t: Date.now() }; save(); },
+    async getQuiz(code) { return db.quizzes[code] || null; },
+    async addQuizResult(code, pid, name, score, answers) { const r = (db.quizResults[code] ||= {}); if (r[pid]) return false; r[pid] = { pid, name, score, answers, t: Date.now() }; save(); return true; },
+    async quizResults(code) { return Object.values(db.quizResults[code] || {}).sort((a, b) => b.score - a.score || a.t - b.t); },
+    async countQuizzes(pid, since) { return Object.values(db.quizzes).filter(x => x.pid === pid && x.t > since).length; },
     async forget(pid) {
+      for (const r of Object.values(db.quizResults)) delete r[pid];
+      for (const [c, x] of Object.entries(db.quizzes)) if (x.pid === pid) { delete db.quizzes[c]; delete db.quizResults[c]; }
       for (const d of Object.values(db.scores)) delete d[pid];
       delete db.players[pid];
       for (const m of Object.values(db.members)) delete m[pid];

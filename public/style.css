@@ -168,6 +168,18 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .arch.done{background:var(--tape);color:var(--tape-ink)}
 .arch.done em{color:var(--tape-ink)}
 
+/* Eigenes Quiz */
+.quizband{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start;background:var(--panel);border-radius:18px;padding:20px;margin-top:14px;border-left:8px solid var(--tape)}
+.qb-side .btn{margin-bottom:8px}
+.qcard{background:var(--panel);border-radius:14px;padding:14px 16px;margin-bottom:10px;display:grid;gap:6px}
+.qcard .qhead{display:flex;justify-content:space-between;align-items:center}
+.qcard .qhead b{font:800 20px "Barlow Condensed",sans-serif}
+.qcard .three{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.qcard .chk{display:flex;align-items:center;gap:8px;font-weight:500}
+.qcard .chk input{width:auto}
+.qlink{font-weight:700;overflow-wrap:anywhere}
+@media (max-width:760px){.quizband{grid-template-columns:minmax(0,1fr)}}
+
 /* Profil */
 .vtitle{margin-bottom:16px}
 .ptype{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;background:var(--tape);color:var(--tape-ink);border-radius:18px;padding:20px;margin-bottom:14px}

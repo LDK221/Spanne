@@ -108,6 +108,15 @@ const DE = {
   'cm.by': 'Community-Frage von {n}',
   'lg.privacy': 'Datenschutz', 'lg.notes': 'Hinweise', 'pr.forget': 'Meine Daten auf dem Server löschen', 'pr.forgetConfirm': 'Wirklich alle Ergebnisse, deinen Namen, Gruppen und Erinnerungen auf dem Server löschen? Nochmal tippen.', 'pr.forgetDone': 'Deine Daten auf dem Server wurden gelöscht.', 'pr.forgetErr': 'Löschen hat nicht geklappt. Versuch es später nochmal.',
   'rules.7': '<b>Serien-Schutz.</b> Pro Woche darf ein Tag fehlen, ohne dass deine Serie reißt. Zwei Tage hintereinander verpasst beendet sie aber.',
+
+  'qz.card': 'Eigenes Quiz', 'qz.cardText': 'Schreib Schätzfragen über deine Familie, deinen Verein oder eure Klasse und schick sie als Link herum. Alle spielen mit dem Maßband, danach gibt es eine eigene Rangliste.', 'qz.create': 'Quiz erstellen', 'qz.mine': 'Deine Quizze',
+  'qz.title': 'Eigenes Quiz erstellen', 'qz.text': 'Schreib 3 bis 10 Fragen, deren Antwort eine Zahl ist. Das passende Maßband baut Spanne automatisch.',
+  'qz.qtitle': 'Titel des Quiz', 'qz.qtitlePh': 'z. B. Wie gut kennst du Oma?', 'qz.yourName': 'Dein Name', 'qz.q': 'Frage {n}', 'qz.qPh': 'z. B. In welchem Jahr haben Oma und Opa geheiratet?', 'qz.a': 'Antwort (Zahl)', 'qz.unit': 'Einheit (optional)', 'qz.unitPh': 'z. B. km, Jahre', 'qz.year': 'Antwort ist eine Jahreszahl', 'qz.note': 'Auflösung oder Hinweis (optional)',
+  'qz.add': '+ Frage hinzufügen', 'qz.remove': 'Frage entfernen', 'qz.save': 'Quiz speichern',
+  'qz.err.few': 'Bitte mindestens 3 vollständige Fragen eingeben.', 'qz.err.question': 'Frage {n} ist unvollständig oder die Antwort ist keine Zahl.', 'qz.err.title': 'Bitte gib dem Quiz einen Titel.', 'qz.err.limit': 'Für heute hast du genug Quizze erstellt.', 'qz.err.name': 'Bitte gib deinen Namen ein.', 'qz.err.other': 'Speichern hat nicht geklappt.',
+  'qz.done': 'Dein Quiz ist fertig. Schick den Link an deine Freunde!', 'qz.share': 'Link teilen', 'qz.copied': 'Link kopiert.', 'qz.shareText': 'Spiel mein Spanne-Quiz „{t}“:',
+  'qz.by': 'von {n}', 'qz.introText': '{k} Fragen. Setz für jede eine Spanne, je enger, desto mehr Punkte. Daneben gibt es null.', 'qz.play': 'Quiz starten', 'qz.results': 'Ergebnisse', 'qz.nobody': 'Noch hat niemand gespielt. Schick den Link herum!', 'qz.count': '{n} haben gespielt', 'qz.count1': '1 Person hat gespielt',
+  'qz.own': 'Das ist dein eigenes Quiz. Du kennst die Antworten schon, deshalb siehst du hier nur die Ergebnisse.', 'qz.notfound': 'Dieses Quiz gibt es nicht.', 'qz.offline': 'Eigene Quizze gehen nur auf der Spanne-Seite mit Server.', 'qz.label': 'Quiz', 'qz.answers': 'Die Fragen und Antworten', 'qz.yourScore': 'Deine Punkte: {s}', 'qz.newOwn': 'Eigenes Quiz erstellen',
   'bc': 'v. Chr.', 'bcShort': 'v.', 'k': 'Tsd', 'M': 'Mio', 'B': 'Mrd',
 };
 
@@ -220,6 +229,15 @@ const EN = {
   'cm.by': 'Community question by {n}',
   'lg.privacy': 'Privacy', 'lg.notes': 'About', 'pr.forget': 'Delete my data on the server', 'pr.forgetConfirm': 'Really delete all your results, your name, groups and reminders on the server? Tap again.', 'pr.forgetDone': 'Your data on the server has been deleted.', 'pr.forgetErr': 'Deleting didn’t work. Please try again later.',
   'rules.7': '<b>Streak shield.</b> You may miss one day per week without breaking your streak. Missing two days in a row ends it.',
+
+  'qz.card': 'Your own quiz', 'qz.cardText': 'Write estimation questions about your family, club or class and send them around as a link. Everyone plays with the tape measure, then there’s a leaderboard just for your quiz.', 'qz.create': 'Create quiz', 'qz.mine': 'Your quizzes',
+  'qz.title': 'Create your own quiz', 'qz.text': 'Write 3 to 10 questions whose answer is a number. Spanne builds the right tape measure automatically.',
+  'qz.qtitle': 'Quiz title', 'qz.qtitlePh': 'e.g. How well do you know Grandma?', 'qz.yourName': 'Your name', 'qz.q': 'Question {n}', 'qz.qPh': 'e.g. In what year did Grandma and Grandpa get married?', 'qz.a': 'Answer (number)', 'qz.unit': 'Unit (optional)', 'qz.unitPh': 'e.g. km, years', 'qz.year': 'The answer is a year', 'qz.note': 'Explanation or note (optional)',
+  'qz.add': '+ Add question', 'qz.remove': 'Remove question', 'qz.save': 'Save quiz',
+  'qz.err.few': 'Please enter at least 3 complete questions.', 'qz.err.question': 'Question {n} is incomplete or its answer isn’t a number.', 'qz.err.title': 'Please give the quiz a title.', 'qz.err.limit': 'You’ve created enough quizzes for today.', 'qz.err.name': 'Please enter your name.', 'qz.err.other': 'Saving didn’t work.',
+  'qz.done': 'Your quiz is ready. Send the link to your friends!', 'qz.share': 'Share link', 'qz.copied': 'Link copied.', 'qz.shareText': 'Play my Spanne quiz “{t}”:',
+  'qz.by': 'by {n}', 'qz.introText': '{k} questions. Set a range for each, the tighter, the more points. Miss and you get zero.', 'qz.play': 'Start quiz', 'qz.results': 'Results', 'qz.nobody': 'Nobody has played yet. Send the link around!', 'qz.count': '{n} have played', 'qz.count1': '1 person has played',
+  'qz.own': 'This is your own quiz. You already know the answers, so you can only see the results here.', 'qz.notfound': 'This quiz doesn’t exist.', 'qz.offline': 'Custom quizzes only work on the Spanne site with its server.', 'qz.label': 'Quiz', 'qz.answers': 'Questions and answers', 'qz.yourScore': 'Your points: {s}', 'qz.newOwn': 'Create your own quiz',
   'bc': 'BC', 'bcShort': 'BC', 'k': 'k', 'M': 'M', 'B': 'B',
 };
 

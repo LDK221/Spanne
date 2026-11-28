@@ -1,6 +1,6 @@
 // Zusatzfunktionen: Fragen melden, Fragen einreichen, Community-Fragen, Admin-Bereich, Push-Erinnerungen.
 import webpush from 'web-push';
-import { QUESTIONS, CAT_ORDER, dailyQuestions } from './public/questions.js';
+import { QUESTIONS, CAT_ORDER, dailyQuestions, scoreRange } from './public/questions.js';
 
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 const cut = (s, n) => String(s ?? '').replace(/[\u0000-\u0008\u000b-\u001f<>]/g, '').trim().slice(0, n);
@@ -75,6 +75,25 @@ export function createFeatures(store) {
     };
   }
 
+  // ---------- Eigenes Quiz ----------
+  const QC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const newQuizCode = () => Array.from({ length: 6 }, () => QC[Math.floor(Math.random() * QC.length)]).join('');
+  // Skala zufällig verschoben, damit die Lage der Antwort auf dem Maßband nichts verrät
+  function quizScale(a, year) {
+    const r = Math.random();
+    if (year) { const span = 150; const min = Math.round(a - 30 - r * 90); return { min, max: min + span, scale: 'lin', unit: 'year', cat: 'wann' }; }
+    if (a > 0) { const e = Math.floor(Math.log10(a)), lo = e - 1 - Math.floor(r * 2.999); return { min: 10 ** lo, max: 10 ** (lo + 4), scale: 'log', cat: 'viele' }; }
+    const span = Math.max(100, Math.abs(a) * 4); const min = Math.round(a - span * (0.2 + r * 0.6)); return { min, max: min + span, scale: 'lin', cat: 'viele' };
+  }
+  function quizView(z, results, pid) {
+    const qs = z.data.questions.map((q, i) => ({ id: 900001 + i, quiz: true, ...q }));
+    return {
+      code: z.code, title: z.title, by: z.name, mine: z.pid === pid, questions: qs,
+      played: results.some(r => r.pid === pid), count: results.length,
+      results: results.slice(0, 100).map(r => ({ name: r.name, score: r.score, me: r.pid === pid, answers: r.pid === pid ? r.answers : undefined })),
+    };
+  }
+
   // ---------- Anfragen ----------
   const reportLimit = new Map();
   return {
@@ -111,6 +130,47 @@ export function createFeatures(store) {
         if (!isPid(b.pid)) return sendJson(res, 400, { error: 'pid' });
         await store.forget(b.pid); await loadCommunity();
         return sendJson(res, 200, { ok: true });
+      }
+      if (P === '/api/quiz' && req.method === 'GET') {
+        const z = await store.getQuiz(String(url.searchParams.get('code') || '').toUpperCase());
+        if (!z) return sendJson(res, 404, { error: 'quiz' });
+        return sendJson(res, 200, quizView(z, await store.quizResults(z.code), url.searchParams.get('pid')));
+      }
+      if (P === '/api/quiz' && req.method === 'POST') {
+        const b = await readBody(req, 20000);
+        if (!isPid(b.pid)) return sendJson(res, 400, { error: 'pid' });
+        const name = cut(b.name, 16) || 'Anonym';
+        if (b.action === 'create') {
+          if (await store.countQuizzes(b.pid, Date.now() - 864e5) >= 10) return sendJson(res, 429, { error: 'limit' });
+          const title = cut(b.title, 60); if (title.length < 2) return sendJson(res, 400, { error: 'title' });
+          const list = Array.isArray(b.questions) ? b.questions.slice(0, 10) : [];
+          const questions = [];
+          for (const x of list) {
+            const q = cut(x.q, 150), raw = String(x.a ?? '').trim().replace(/\s/g, '').replace(',', '.'), a = Number(raw), year = !!x.year;
+            if (q.length < 5 || raw === '' || !Number.isFinite(a) || Math.abs(a) > 1e12 || (year && (a % 1 !== 0 || a < -5000 || a > 3000))) return sendJson(res, 400, { error: 'question', index: questions.length });
+            const dec = year ? 0 : Math.min(3, (raw.split('.')[1] || '').length);
+            questions.push({ q, a, dec, unit: year ? 'year' : cut(x.unit, 15), fact: cut(x.note, 200), ...quizScale(a, year), ...(year ? { unit: 'year' } : {}) });
+          }
+          if (questions.length < 3) return sendJson(res, 400, { error: 'few' });
+          let code; do { code = newQuizCode(); } while (await store.getQuiz(code));
+          await store.createQuiz(code, title, b.pid, name, { questions });
+          return sendJson(res, 200, { code });
+        }
+        if (b.action === 'play') {
+          const z = await store.getQuiz(String(b.code || '').toUpperCase());
+          if (!z) return sendJson(res, 404, { error: 'quiz' });
+          const qs = z.data.questions, ans = Array.isArray(b.answers) ? b.answers : [];
+          if (ans.length !== qs.length) return sendJson(res, 400, { error: 'answers' });
+          let score = 0; const saved = [];
+          for (let i = 0; i < qs.length; i++) {
+            const lo = Number(ans[i]?.lo), hi = Number(ans[i]?.hi);
+            if (!Number.isFinite(lo) || !Number.isFinite(hi) || lo > hi) return sendJson(res, 400, { error: 'answers' });
+            const r = scoreRange(qs[i], lo, hi); score += r.pts; saved.push({ lo, hi, pts: r.pts, hit: r.hit });
+          }
+          if (z.pid !== b.pid) await store.addQuizResult(z.code, b.pid, name, score, saved);
+          return sendJson(res, 200, quizView(z, await store.quizResults(z.code), b.pid));
+        }
+        return sendJson(res, 400, { error: 'action' });
       }
       if (P === '/api/community' && req.method === 'GET') return sendJson(res, 200, { questions: community });
 

@@ -51,6 +51,11 @@
 
     <div class="row archive-row"><button class="link" id="archive-btn" data-i18n="home.archive" hidden></button></div>
 
+    <section class="quizband" id="quiz-band" hidden>
+      <div><h3 data-i18n="qz.card"></h3><p class="muted" data-i18n="qz.cardText"></p></div>
+      <div class="qb-side"><button class="btn primary" data-go="qcreate" data-i18n="qz.create"></button><ul class="glist" id="my-quizzes"></ul></div>
+    </section>
+
     <div class="home-lower">
       <div class="board-wrap" id="home-board" hidden>
         <h3 data-i18n="home.board"></h3>
@@ -220,6 +225,37 @@
       <label for="sb-name" data-i18n="end.name"></label><input id="sb-name" maxlength="16" autocomplete="nickname">
       <div class="row"><button class="btn primary" data-i18n="sb.send"></button><span id="sb-msg" class="small"></span></div>
     </form>
+  </section>
+
+  <!-- ============ EIGENES QUIZ: ERSTELLEN ============ -->
+  <section id="v-qcreate" class="view band" hidden>
+    <h2 class="vtitle" data-i18n="qz.title"></h2>
+    <p class="muted" data-i18n="qz.text"></p>
+    <p class="panel" id="qc-offline" data-i18n="qz.offline" hidden></p>
+    <form id="qc-form">
+      <div class="panel two"><div><label for="qc-title" data-i18n="qz.qtitle"></label><input id="qc-title" maxlength="60" data-i18n-ph="qz.qtitlePh"></div><div><label for="qc-name" data-i18n="qz.yourName"></label><input id="qc-name" maxlength="16" autocomplete="nickname"></div></div>
+      <div id="qc-list"></div>
+      <div class="row"><button type="button" class="btn" id="qc-add" data-i18n="qz.add"></button><button class="btn primary big" data-i18n="qz.save"></button></div>
+      <p class="err" id="qc-err"></p>
+    </form>
+    <div class="panel tip" id="qc-done" hidden><p><b data-i18n="qz.done"></b></p><p class="qlink" id="qc-link"></p><div class="row"><button class="btn primary" id="qc-share" data-i18n="qz.share"></button><button class="btn" id="qc-view" data-i18n="qz.results"></button><span class="small" id="qc-msg"></span></div></div>
+  </section>
+
+  <!-- ============ EIGENES QUIZ: SPIELEN UND ERGEBNISSE ============ -->
+  <section id="v-quiz" class="view band" hidden>
+    <span class="pill" data-i18n="qz.label"></span>
+    <h2 class="vtitle duel-h" id="qz-title"></h2>
+    <p class="muted" id="qz-by"></p>
+    <div id="qz-intro"><p id="qz-intro-text"></p><div class="row"><input id="qz-name" maxlength="16" autocomplete="nickname" data-i18n-ph="mp.namePh" aria-label="Name" style="max-width:16em"><button class="btn primary big" id="qz-play" data-i18n="qz.play"></button></div><p class="err" id="qz-err"></p></div>
+    <p class="panel" id="qz-own" data-i18n="qz.own" hidden></p>
+    <div id="qz-res">
+      <p class="rankline" id="qz-score"></p>
+      <h3><span data-i18n="qz.results"></span> <span class="muted small" id="qz-count"></span></h3>
+      <ol class="board" id="qz-board"></ol>
+      <h3 class="sec" data-i18n="qz.answers" id="qz-ans-h"></h3>
+      <ol class="recap" id="qz-recap"></ol>
+    </div>
+    <div class="row"><button class="btn" id="qz-share" data-i18n="qz.share"></button><button class="btn" data-go="qcreate" data-i18n="qz.newOwn"></button><span class="small" id="qz-msg"></span></div>
   </section>
 
   <!-- ============ REGELN ============ -->

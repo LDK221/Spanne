@@ -164,6 +164,24 @@ const get = (p, h = {}) => fetch(U + p, { headers: h }).then(async r => [r.statu
       await p.waitForTimeout(500);
       assert.match(await p.textContent('#end-duel h3'), /Du gegen Testi/);
     });
+    await step('eigenes Quiz erstellen, per Link spielen, Rangliste', async () => {
+      const a = await page({ locale: 'de-DE' }); await a.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: U });
+      await a.goto(U); await a.waitForTimeout(800); await a.click('#quiz-band [data-go=qcreate]');
+      await a.fill('#qc-title', 'Wie gut kennst du Oma?'); await a.fill('#qc-name', 'Enkel');
+      const rows = [['In welchem Jahr hat Oma geheiratet?', '1965', '', true], ['Wie viele Enkel hat Oma?', '7', '', false], ['Wie viele Kilometer läuft Oma pro Woche?', '12,5', 'km', false]];
+      for (let i = 0; i < 3; i++) { const c = `#qc-list .qcard[data-i="${i}"]`; await a.fill(c + ' .qc-q', rows[i][0]); await a.fill(c + ' .qc-a', rows[i][1]); await a.fill(c + ' .qc-u', rows[i][2]); if (rows[i][3]) await a.check(c + ' .qc-y'); }
+      await a.click('#qc-form .btn.primary'); await a.waitForTimeout(600);
+      const link = await a.textContent('#qc-link'); assert.match(link, /#quiz-[A-Z0-9]{6}$/);
+      const b = await page({ locale: 'de-DE' }); await b.goto(link); await b.waitForTimeout(900);
+      assert.equal(await b.textContent('#qz-title'), 'Wie gut kennst du Oma?');
+      await b.fill('#qz-name', 'Cousine'); await b.click('#qz-play');
+      for (let i = 0; i < 3; i++) { await b.click('#lock-btn'); await b.click('#next-btn'); }
+      await b.waitForTimeout(700);
+      assert.match(await b.textContent('#qz-board'), /Cousine/);
+      assert.match(await b.textContent('#qz-recap'), /1965/);
+      await a.click('#qc-view'); await a.waitForTimeout(600);
+      assert.ok(!(await a.isHidden('#qz-own')), 'Ersteller sieht Hinweis'); assert.match(await a.textContent('#qz-board'), /Cousine/);
+    });
     await step('Admin-Seite mit Passwort', async () => {
       const p = await page(); await p.goto(U + 'admin'); await p.fill('#token', TOKEN); await p.click('#login-form button'); await p.waitForTimeout(800);
       assert.match(await p.textContent('#kpis'), /Spielende heute/);

@@ -281,6 +281,8 @@ function show(v) {
   if (v === 'mp') renderMpEntry();
   if (v === 'leagues') renderLeagues();
   if (v === 'submit') renderSubmit();
+  if (v === 'qcreate') renderQuizCreate();
+  if (prevView === 'quiz' && v !== 'quiz' && v !== 'play' && location.hash.startsWith('#quiz-')) history.replaceState(null, '', location.pathname);
   if (v === 'profile') renderPush();
   // Herausforderungs-Link aus der Adresse entfernen, sobald man die Herausforderung verlässt (nicht beim Start)
   const DV = ['duel', 'end', 'play'];
@@ -305,7 +307,7 @@ async function checkServer() {
 async function api(path, body) {
   const r = await fetch(path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || 'http'), { code: j.error, status: r.status });
+  if (!r.ok) throw Object.assign(new Error(j.error || 'http'), { code: j.error, status: r.status, index: j.index });
   return j;
 }
 const waitingText = n => n > 1 ? t('mp.waiting', { n }) : n === 1 ? t('mp.waiting1') : t('mp.waiting0');
@@ -342,6 +344,9 @@ function renderHome() {
   $('#home-groups').hidden = !API || !groups.length;
   $('#home-groups-list').innerHTML = groups.map(g => `<li><a href="#gruppe-${esc(g.code)}" data-group="${esc(g.code)}">${esc(g.name)}</a><span class="muted">${esc(g.code)}</span></li>`).join('');
   if (API) loadBoard(d, $('#home-board-list'), $('#home-board'), 5);
+  $('#quiz-band').hidden = !API;
+  const mq = store.get('myQuizzes', []);
+  $('#my-quizzes').innerHTML = mq.length ? `<li class="muted small">${esc(t('qz.mine'))}</li>` + mq.slice(0, 6).map(z => `<li><a href="#quiz-${esc(z.code)}" data-quiz="${esc(z.code)}">${esc(z.title)}</a><span class="muted">${z.own ? '★' : esc(z.score != null ? nf(z.score, 0) : '')}</span></li>`).join('') : '';
 }
 $('#daily-btn').onclick = () => startDaily();
 $('#archive-btn').onclick = () => show('archive');
@@ -349,6 +354,7 @@ $('#train-btn').onclick = () => startTraining();
 $('#end-train').onclick = () => startTraining();
 $('#home-quick').onclick = () => { if (getName()) mpConnect({ t: 'quick', name: getName(), pid: pid() }); else { show('mp'); $('#mp-err').textContent = t('mp.needName'); $('#mp-name').focus(); } };
 document.addEventListener('click', e => { const a = e.target.closest('[data-group]'); if (a) { e.preventDefault(); openGroup(a.dataset.group); } });
+document.addEventListener('click', e => { const a = e.target.closest('[data-quiz]'); if (a) { e.preventDefault(); openQuiz(a.dataset.quiz); } });
 
 // ---------------- Solo-Spiel ----------------
 const solo = { mode: null, qs: [], idx: 0, score: 0, q: null, joker: false, recent: [], trainHist: [] };
@@ -371,10 +377,12 @@ function nextTrainQ() {
   return q;
 }
 function loadQ() {
-  const q = solo.q = solo.mode === 'daily' ? solo.qs[solo.idx] : nextTrainQ();
+  const q = solo.q = solo.mode === 'daily' || solo.mode === 'quiz' ? solo.qs[solo.idx] : nextTrainQ();
   solo.joker = false;
   catChip($('#play-cat'), q); $('#play-q').textContent = qText(q); setPhoto($('#play-photo'), q);
   if (q.community) $('#play-cat').textContent += ' · ' + t('cm.by', { n: q.by || 'Anonym' });
+  if (q.quiz) { $('#play-cat').textContent = t('qz.label') + ' · ' + solo.quiz.title; $('#play-cat').style.background = '#111'; }
+  $('#report-box').hidden = !!q.quiz;
   $('#report-box').open = false; $('#rp-msg').textContent = ''; $('#rp-note').value = '';
   playTape.setQuestion(q); updReadout();
   $('#play-score').textContent = nf(solo.score, 0);
@@ -387,7 +395,7 @@ function loadQ() {
 }
 function renderDots() {
   const box = $('#dots');
-  if (solo.mode === 'daily') box.innerHTML = solo.qs.map((_, i) => { const a = solo.ds.answers[i]; return `<i class="${a ? (a.hit ? 'hit' : 'miss') : i === solo.idx ? 'now' : ''}" title="${esc(t('play.question', { n: i + 1 }))}"></i>`; }).join('');
+  if (solo.mode === 'daily' || solo.mode === 'quiz') box.innerHTML = solo.qs.map((_, i) => { const a = solo.ds.answers[i]; return `<i class="${a ? (a.hit ? 'hit' : 'miss') : i === solo.idx ? 'now' : ''}" title="${esc(t('play.question', { n: i + 1 }))}"></i>`; }).join('');
   else box.innerHTML = solo.trainHist.slice(-8).map(h => `<i class="${h ? 'hit' : 'miss'}"></i>`).join('') + '<i class="now"></i>';
 }
 $('#joker-btn').onclick = () => { solo.joker = !solo.joker; $('#joker-btn').setAttribute('aria-pressed', String(solo.joker)); updReadout(); };
@@ -402,8 +410,9 @@ function lockSolo() {
   if (solo.joker) { pts = r.hit ? r.pts * 2 : JOKER_MISS; bump(r.hit ? 'jokerHits' : 'jokerMisses'); }
   solo.score += pts;
   const h = new Date().getHours(); if (h < 4) store.set('nightOwl', true);
-  addRound({ c: q.cat, h: r.hit ? 1 : 0, w: +r.w.toFixed(4), p: r.pts, m: solo.mode === 'daily' ? 'd' : 't', t: Date.now() });
-  if (solo.mode === 'daily') {
+  if (solo.mode !== 'quiz') addRound({ c: q.cat, h: r.hit ? 1 : 0, w: +r.w.toFixed(4), p: r.pts, m: solo.mode === 'daily' ? 'd' : 't', t: Date.now() });
+  if (solo.mode === 'quiz') { solo.ds.answers.push({ lo, hi, hit: r.hit, pts }); store.set('quiz.' + solo.quiz.code, solo.ds); }
+  else if (solo.mode === 'daily') {
     solo.ds.answers.push({ id: q.id, lo, hi, hit: r.hit, pts, joker: solo.joker, w: r.w });
     if (solo.joker) solo.ds.joker = true;
     store.set('daily.' + solo.date, solo.ds);
@@ -422,13 +431,14 @@ function lockSolo() {
   $('#res-ans').textContent = t('res.answer', { a: withUnit(q, fmtAns(q)), lo: fmtVal(q, lo), hi: withUnit(q, fmtVal(q, hi)) });
   $('#res-fact').textContent = qFact(q);
   $('#play-score').textContent = nf(solo.score, 0);
-  const last = solo.mode === 'daily' && solo.ds.answers.length >= 5;
+  const last = (solo.mode === 'daily' && solo.ds.answers.length >= 5) || (solo.mode === 'quiz' && solo.ds.answers.length >= solo.qs.length);
   $('#next-btn').textContent = last ? t('play.toResult') : t('play.next');
   renderDots();
   $('#next-btn').focus({ preventScroll: true });
   checkBadges();
 }
 $('#next-btn').onclick = () => {
+  if (solo.mode === 'quiz') { if (solo.ds.answers.length >= solo.qs.length) return finishQuiz(); solo.idx++; }
   if (solo.mode === 'daily') { if (solo.ds.answers.length >= 5) return showEnd(); solo.idx++; }
   loadQ();
 };
@@ -850,6 +860,107 @@ $('#forget-btn').onclick = async () => {
   } catch { $('#reset-msg').textContent = t('pr.forgetErr'); }
 };
 
+// ---------------- Eigenes Quiz ----------------
+let qzState = {};
+function rememberQuiz(code, title, extra = {}) {
+  const l = store.get('myQuizzes', []).filter(z => z.code !== code);
+  const old = store.get('myQuizzes', []).find(z => z.code === code) || {};
+  l.unshift({ ...old, code, title, ...extra }); store.set('myQuizzes', l.slice(0, 30));
+}
+function qcRow(i, d = {}) {
+  return `<div class="qcard" data-i="${i}"><div class="qhead"><b>${esc(t('qz.q', { n: i + 1 }))}</b>${i >= 3 ? `<button type="button" class="link small qc-del">${esc(t('qz.remove'))}</button>` : ''}</div>
+    <input class="qc-q" maxlength="150" placeholder="${esc(t('qz.qPh'))}" aria-label="${esc(t('qz.q', { n: i + 1 }))}" value="${esc(d.q || '')}">
+    <div class="three"><input class="qc-a" inputmode="decimal" maxlength="20" placeholder="${esc(t('qz.a'))}" aria-label="${esc(t('qz.a'))}" value="${esc(d.a || '')}"><input class="qc-u" maxlength="15" placeholder="${esc(t('qz.unitPh'))}" aria-label="${esc(t('qz.unit'))}" value="${esc(d.unit || '')}"></div>
+    <label class="chk"><input type="checkbox" class="qc-y"${d.year ? ' checked' : ''}> ${esc(t('qz.year'))}</label>
+    <input class="qc-n" maxlength="200" placeholder="${esc(t('qz.note'))}" aria-label="${esc(t('qz.note'))}" value="${esc(d.note || '')}"></div>`;
+}
+function qcRead() { return $$('#qc-list .qcard').map(c => ({ q: c.querySelector('.qc-q').value.trim(), a: c.querySelector('.qc-a').value.trim(), unit: c.querySelector('.qc-u').value.trim(), year: c.querySelector('.qc-y').checked, note: c.querySelector('.qc-n').value.trim() })); }
+function qcRender(list) { $('#qc-list').innerHTML = list.map((d, i) => qcRow(i, d)).join(''); $('#qc-add').hidden = list.length >= 10; }
+function renderQuizCreate() {
+  $('#qc-offline').hidden = API; $('#qc-form').hidden = !API; $('#qc-done').hidden = true; $('#qc-err').textContent = '';
+  $('#qc-name').value = getName();
+  const draft = store.get('quizDraft');
+  if (draft) { $('#qc-title').value = draft.title || ''; qcRender(draft.questions?.length >= 3 ? draft.questions : [{}, {}, {}]); }
+  else { $('#qc-title').value = ''; qcRender([{}, {}, {}]); }
+}
+$('#qc-add').onclick = () => { const l = qcRead(); if (l.length < 10) { l.push({}); qcRender(l); $$('#qc-list .qc-q').at(-1).focus(); } };
+$('#qc-list').addEventListener('click', e => { const b = e.target.closest('.qc-del'); if (!b) return; const l = qcRead(); l.splice(Number(b.closest('.qcard').dataset.i), 1); qcRender(l); });
+$('#qc-form').addEventListener('input', () => store.set('quizDraft', { title: $('#qc-title').value, questions: qcRead() }));
+$('#qc-form').addEventListener('submit', async e => {
+  e.preventDefault(); const err = $('#qc-err'); err.textContent = '';
+  const title = $('#qc-title').value.trim(); if (title.length < 2) { err.textContent = t('qz.err.title'); return; }
+  const name = setName($('#qc-name').value); if (!name) { err.textContent = t('qz.err.name'); return; }
+  const qs = qcRead().filter(x => x.q || x.a);
+  for (let i = 0; i < qs.length; i++) if (qs[i].q.length < 5 || !Number.isFinite(Number(qs[i].a.replace(/\s/g, '').replace(',', '.'))) || qs[i].a === '') { err.textContent = t('qz.err.question', { n: i + 1 }); return; }
+  if (qs.length < 3) { err.textContent = t('qz.err.few'); return; }
+  try {
+    const r = await api('api/quiz', { action: 'create', pid: pid(), name, title, questions: qs });
+    store.set('quizDraft', null); rememberQuiz(r.code, title, { own: true });
+    qzState = { code: r.code, title };
+    $('#qc-form').hidden = true; $('#qc-done').hidden = false;
+    $('#qc-link').textContent = quizLink(r.code);
+  } catch (x) { err.textContent = x.status === 429 ? t('qz.err.limit') : x.code === 'question' ? t('qz.err.question', { n: (x.index ?? 0) + 1 }) : t('qz.err.other'); }
+});
+const quizLink = code => `${location.origin}${location.pathname}#quiz-${code}`;
+async function shareQuiz(code, title, msgEl) {
+  const link = quizLink(code), text = t('qz.shareText', { t: title });
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ text, url: link }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text + '\n' + link); msgEl.textContent = t('qz.copied'); } catch { msgEl.textContent = link; }
+}
+$('#qc-share').onclick = () => shareQuiz(qzState.code, qzState.title, $('#qc-msg'));
+$('#qc-view').onclick = () => openQuiz(qzState.code);
+$('#qz-share').onclick = () => shareQuiz(qzState.code, qzState.title, $('#qz-msg'));
+async function openQuiz(code) {
+  show('quiz'); history.replaceState(null, '', '#quiz-' + code);
+  $('#qz-title').textContent = ''; $('#qz-by').textContent = ''; $('#qz-err').textContent = ''; $('#qz-msg').textContent = '';
+  $('#qz-intro').hidden = true; $('#qz-own').hidden = true; $('#qz-res').hidden = true;
+  try {
+    const v = await api(`api/quiz?code=${code}&pid=${encodeURIComponent(pid())}`);
+    renderQuiz(v);
+  } catch { $('#qz-title').textContent = t('qz.notfound'); }
+}
+function renderQuiz(v) {
+  qzState = v;
+  $('#qz-title').textContent = v.title; $('#qz-by').textContent = t('qz.by', { n: v.by });
+  const local = store.get('quiz.' + v.code);
+  const done = v.played || v.mine;
+  $('#qz-intro').hidden = done; $('#qz-own').hidden = !v.mine;
+  $('#qz-intro-text').textContent = t('qz.introText', { k: v.questions.length });
+  $('#qz-name').value = getName();
+  $('#qz-play').textContent = local?.answers?.length && !v.played ? t('daily.resume') : t('qz.play');
+  $('#qz-res').hidden = !done;
+  if (!done) return;
+  const me = v.results.find(r => r.me);
+  $('#qz-score').textContent = me ? t('qz.yourScore', { s: nf(me.score, 0) }) : '';
+  $('#qz-count').textContent = v.count === 1 ? t('qz.count1') : v.count ? t('qz.count', { n: v.count }) : '';
+  $('#qz-board').innerHTML = v.results.map(r => `<li class="${r.me ? 'me' : ''}"><span>${esc(r.name)}</span><span class="g"></span><span class="s">${nf(r.score, 0)}</span></li>`).join('') || `<li><span class="muted">${esc(t('qz.nobody'))}</span></li>`;
+  $('#qz-recap').innerHTML = v.questions.map((q, i) => {
+    const a = me?.answers?.[i];
+    const bar = a ? `<div class="mini"><i style="left:${toPos(q, a.lo) * 100}%;width:max(3px,${(toPos(q, a.hi) - toPos(q, a.lo)) * 100}%)"></i><u style="left:${toPos(q, q.a) * 100}%"></u></div>` : '';
+    return `<li><span class="rq">${esc(q.q)}</span><span class="rp" style="color:var(${a?.hit ? '--green' : '--red'})">${a ? (a.pts > 0 ? '+' : '') + nf(a.pts, 0) : ''}</span>${bar}
+      <span class="rd">${esc(t('res.answerShort', { a: withUnit(q, fmtAns(q)) }))}${q.fact ? ' · ' + esc(q.fact) : ''}</span></li>`;
+  }).join('');
+  if (me) rememberQuiz(v.code, v.title, { score: me.score });
+  else if (v.mine) rememberQuiz(v.code, v.title, { own: true });
+}
+$('#qz-play').onclick = () => {
+  const v = qzState; if (!v?.questions) return;
+  const n = setName($('#qz-name').value); if (!n) { $('#qz-err').textContent = t('qz.err.name'); $('#qz-name').focus(); return; }
+  solo.mode = 'quiz'; solo.quiz = v; solo.qs = v.questions;
+  solo.ds = store.get('quiz.' + v.code) || { answers: [] };
+  if (solo.ds.answers.length >= solo.qs.length) return finishQuiz();
+  solo.idx = solo.ds.answers.length; solo.score = sumPts(solo.ds.answers);
+  rememberQuiz(v.code, v.title);
+  show('play'); loadQ();
+};
+async function finishQuiz() {
+  const v = solo.quiz;
+  try {
+    const r = await api('api/quiz', { action: 'play', code: v.code, pid: pid(), name: getName() || 'Anonym', answers: solo.ds.answers.map(a => ({ lo: a.lo, hi: a.hi })) });
+    show('quiz'); history.replaceState(null, '', '#quiz-' + v.code); renderQuiz(r);
+  } catch { show('quiz'); renderQuiz({ ...v, played: false }); $('#qz-err').textContent = t('qz.err.other'); }
+}
+
 // ---------------- Mehrspieler ----------------
 const mp = { ws: null, room: null, you: null, offset: 0, key: '', code: null, retries: 0, leaving: false, sendT: 0, pending: null, phaseDur: 1, counted: '' };
 const mpTape = new Tape($('#mp-tape'), { onChange: (lo, hi) => { mpRead(); mpSendRange(lo, hi); }, onCommit: (lo, hi) => mpSendRange(lo, hi, true) });
@@ -1022,6 +1133,8 @@ function route() {
   const group = location.hash.match(/^#gruppe-([A-Za-z0-9]{6})$/);
   const duel = location.hash.match(/^#duell-([A-Za-z0-9_-]{10,2000})$/);
   if (duel) { openDuel(duel[1]); return; }
+  const quiz = location.hash.match(/^#quiz-([A-Za-z0-9]{6})$/);
+  if (quiz && API) { const code = quiz[1].toUpperCase(); if (!(current === 'quiz' && qzState.code === code)) openQuiz(code); return; }
   if (room) {
     const code = room[1].toUpperCase();
     if (mp.code === code) return;
