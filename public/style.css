@@ -307,3 +307,26 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   .badges{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
 @media (max-width:480px){.controls .joker{flex:1 1 100%}.controls .btn.big{flex:1 1 100%}}
+
+/* ---------- Version 4: Herausforderung, Melden, Einreichen, Erinnerung ---------- */
+select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{resize:vertical}
+.end-actions .btnrow{margin-top:4px}
+.duelbox{background:var(--tape);color:var(--tape-ink);border-radius:18px;padding:18px 20px;margin:16px 0}
+.duelbox h3{font-size:28px;margin-bottom:2px}
+.duel-v{font-weight:700;margin-bottom:8px}
+.duelt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.duelt th,.duelt td{padding:7px 4px;border-bottom:1px solid rgba(0,0,0,.18);text-align:right;white-space:nowrap}
+.duelt th:first-child,.duelt td:first-child{text-align:left;white-space:normal;font-size:14px}
+.duelt td.w{font-weight:800}
+.duel-h{max-width:720px;margin:10px 0}
+.report{margin-top:14px}
+.report summary{cursor:pointer;color:var(--muted);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.report form{display:grid;gap:8px;margin-top:10px;max-width:520px}
+.report form .btn{justify-self:start}
+.sbform{display:grid;gap:6px;max-width:640px}
+.sbform label{margin:8px 0 0}
+.sbform .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.lastmonth{font-weight:600;background:var(--panel);border-radius:12px;padding:10px 14px}
+.push-panel .btn{margin-top:4px}
+.foot .link{padding:0}

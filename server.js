@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { QUESTIONS, CAT_ORDER, scoreRange, shuffle, rng, dailyQuestions } from './public/questions.js';
 import { createStore } from './store.js';
+import { createFeatures } from './features.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(__dirname, 'public');
@@ -17,6 +18,7 @@ const BONUS = 250;
 const COLORS = ['#e4002b', '#0057b8', '#00875a', '#7a3cff', '#d35400', '#0b7285', '#c2185b', '#5d4037'];
 
 const store = await createStore({ dataDir: DATA_DIR });
+const features = createFeatures(store);
 
 // ---------------- Hilfen ----------------
 const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16) || 'Anonym';
@@ -56,8 +58,14 @@ async function ranking(period, ref, pid) {
   const [from, to] = period === 'month' ? monthOf(ref) : weekOf(ref);
   const all = sumUp(await store.rangeScores(from, to));
   const idx = all.findIndex(e => e.pid === pid);
+  let lastMonth = null;
+  if (period === 'month') {
+    const [lf, lt] = monthOf(addDays(from, -1));
+    const top = sumUp(await store.rangeScores(lf, lt)).slice(0, 3);
+    if (top.length) lastMonth = { from: lf, top: top.map(e => ({ name: e.name, total: e.total, me: e.pid === pid })) };
+  }
   return {
-    period, from, to, count: all.length,
+    period, from, to, count: all.length, lastMonth,
     top: all.slice(0, 50).map(e => ({ name: e.name, total: e.total, days: e.days, me: e.pid === pid })),
     me: idx >= 0 ? { rank: idx + 1, total: all[idx].total, days: all[idx].days } : null,
   };
@@ -160,6 +168,7 @@ function sendJson(res, code, obj) { res.writeHead(code, { 'content-type': 'appli
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+  let p0 = null;
   const P = url.pathname, Q = k => url.searchParams.get(k);
   try {
     if (P === '/api/health') return sendJson(res, 200, { ok: true, rooms: rooms.size, waiting: quickWaiting(), store: store.kind });
@@ -178,12 +187,18 @@ const server = http.createServer(async (req, res) => {
     }
     if (P === '/api/score' && req.method === 'POST') { const [c, o] = await postScore(await readBody(req)); return sendJson(res, c, o); }
     if (P === '/api/group' && req.method === 'POST') { const [c, o] = await postGroup(await readBody(req)); return sendJson(res, c, o); }
-    if (P.startsWith('/api/')) return sendJson(res, 404, { error: 'not found' });
+    if (P.startsWith('/api/')) {
+      const done = await features.handle(req, res, url, { readBody, sendJson, live: () => ({ rooms: rooms.size, waiting: quickWaiting() }) });
+      if (done === false) return sendJson(res, 404, { error: 'not found' });
+      return;
+    }
+    if (P === '/admin' || P === '/admin/') { p0 = '/admin.html'; }
   } catch (e) { console.error(e); return sendJson(res, 500, { error: 'server' }); }
 
   // statische Dateien
-  let p; try { p = decodeURIComponent(P); } catch { res.writeHead(400); return res.end(); }
+  let p; try { p = p0 || decodeURIComponent(P); } catch { res.writeHead(400); return res.end(); }
   if (p === '/' || !path.extname(p)) p = '/index.html';
+  if (p === '/sw.js') res.setHeader('service-worker-allowed', '/');
   const file = path.normalize(path.join(PUBLIC, p));
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, buf) => {
@@ -203,8 +218,9 @@ function newCode() { let c; do { c = Array.from({ length: 4 }, () => ALPH[Math.f
 
 function pickQuestions(n) {
   const r = rng(Math.floor(Math.random() * 2e9) + 1);
-  const cats = shuffle([...new Set(QUESTIONS.map(q => q.cat))], r);
-  const byCat = Object.fromEntries(cats.map(c => [c, shuffle(QUESTIONS.filter(q => q.cat === c), r)]));
+  const ALL = [...QUESTIONS, ...features.community()];
+  const cats = shuffle([...new Set(ALL.map(q => q.cat))], r);
+  const byCat = Object.fromEntries(cats.map(c => [c, shuffle(ALL.filter(q => q.cat === c), r)]));
   const out = []; let i = 0;
   while (out.length < n) { const c = cats[i % cats.length]; const q = byCat[c][Math.floor(i / cats.length) % byCat[c].length]; if (!out.includes(q)) out.push(q); i++; }
   return out;

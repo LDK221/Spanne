@@ -25,6 +25,10 @@ async function pgStore(url) {
     create table if not exists groups (code text primary key, name text not null, owner text, t bigint);
     create table if not exists members (code text not null, pid text not null, t bigint, primary key (code, pid));
     create index if not exists members_pid on members (pid);
+    create table if not exists reports (id serial primary key, qid int, reason text, note text, pid text, lang text, done boolean default false, t bigint);
+    create table if not exists submissions (id serial primary key, pid text, name text, data jsonb, status text default 'new', t bigint);
+    create table if not exists push (endpoint text primary key, pid text, sub jsonb, lang text, t bigint);
+    create table if not exists kv (k text primary key, v text);
   `);
   const q = (sql, args) => pool.query(sql, args).then(r => r.rows);
   console.log('Speicher: Postgres (dauerhaft)');
@@ -47,13 +51,26 @@ async function pgStore(url) {
     async addMember(code, pid) { await q('insert into members (code, pid, t) values ($1,$2,$3) on conflict do nothing', [code, pid, Date.now()]); },
     async removeMember(code, pid) { await q('delete from members where code = $1 and pid = $2', [code, pid]); },
     async members(code) { return q('select m.pid, coalesce(p.name, \'Anonym\') as name, m.t from members m left join players p on p.pid = m.pid where m.code = $1 order by m.t', [code]); },
+    async countGroups() { return Number((await q('select count(*) as n from groups'))[0].n); },
+    async addReport(r) { await q('insert into reports (qid, reason, note, pid, lang, t) values ($1,$2,$3,$4,$5,$6)', [r.qid, r.reason, r.note, r.pid, r.lang, Date.now()]); },
+    async reports(open = true) { return q('select id, qid, reason, note, lang, done, t from reports' + (open ? ' where not done' : '') + ' order by t desc limit 200'); },
+    async reportDone(id) { await q('update reports set done = true where id = $1', [id]); },
+    async addSubmission(pid, name, data) { await q('insert into submissions (pid, name, data, t) values ($1,$2,$3,$4)', [pid, name, JSON.stringify(data), Date.now()]); },
+    async submissions(status) { return q('select id, name, data, status, t from submissions' + (status ? ' where status = $1' : '') + ' order by t desc limit 300', status ? [status] : []); },
+    async setSubmission(id, status, data) { await q('update submissions set status = $2, data = coalesce($3, data) where id = $1', [id, status, data ? JSON.stringify(data) : null]); },
+    async countSubmissions(pid, since) { return Number((await q('select count(*) as n from submissions where pid = $1 and t > $2', [pid, since]))[0].n); },
+    async savePush(sub, pid, lang) { await q('insert into push (endpoint, pid, sub, lang, t) values ($1,$2,$3,$4,$5) on conflict (endpoint) do update set pid = excluded.pid, sub = excluded.sub, lang = excluded.lang', [sub.endpoint, pid, JSON.stringify(sub), lang, Date.now()]); },
+    async removePush(endpoint) { await q('delete from push where endpoint = $1', [endpoint]); },
+    async allPush() { return q('select endpoint, pid, sub, lang from push'); },
+    async getKV(k) { return (await q('select v from kv where k = $1', [k]))[0]?.v ?? null; },
+    async setKV(k, v) { await q('insert into kv (k, v) values ($1,$2) on conflict (k) do update set v = excluded.v', [k, v]); },
   };
 }
 
 // ---------------- Datei ----------------
 function fileStore(dataDir) {
   const file = path.join(dataDir, 'store.json');
-  let db = { scores: {}, players: {}, groups: {}, members: {} };
+  let db = { scores: {}, players: {}, groups: {}, members: {}, reports: [], submissions: [], push: {}, kv: {} };
   try { db = { ...db, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch {}
   // alte Bestenliste (scores.json aus Version 1) übernehmen
   try {
@@ -94,5 +111,18 @@ function fileStore(dataDir) {
     async addMember(code, pid) { (db.members[code] ||= {})[pid] ||= Date.now(); save(); },
     async removeMember(code, pid) { if (db.members[code]) delete db.members[code][pid]; save(); },
     async members(code) { return Object.entries(db.members[code] || {}).sort((a, b) => a[1] - b[1]).map(([pid, t]) => ({ pid, name: nameOf(pid), t })); },
+    async countGroups() { return Object.keys(db.groups).length; },
+    async addReport(r) { db.reports.push({ id: db.reports.length + 1, ...r, done: false, t: Date.now() }); db.reports = db.reports.slice(-1000); save(); },
+    async reports(open = true) { return db.reports.filter(r => !open || !r.done).slice(-200).reverse().map(({ pid, ...r }) => r); },
+    async reportDone(id) { const r = db.reports.find(x => x.id === id); if (r) r.done = true; save(); },
+    async addSubmission(pid, name, data) { db.submissions.push({ id: db.submissions.length + 1, pid, name, data, status: 'new', t: Date.now() }); save(); },
+    async submissions(status) { return db.submissions.filter(x => !status || x.status === status).slice(-300).reverse().map(({ pid, ...x }) => x); },
+    async setSubmission(id, status, data) { const x = db.submissions.find(s => s.id === id); if (x) { x.status = status; if (data) x.data = data; } save(); },
+    async countSubmissions(pid, since) { return db.submissions.filter(x => x.pid === pid && x.t > since).length; },
+    async savePush(sub, pid, lang) { db.push[sub.endpoint] = { endpoint: sub.endpoint, pid, sub, lang, t: Date.now() }; save(); },
+    async removePush(endpoint) { delete db.push[endpoint]; save(); },
+    async allPush() { return Object.values(db.push); },
+    async getKV(k) { return db.kv[k] ?? null; },
+    async setKV(k, v) { db.kv[k] = v; save(); },
   };
 }

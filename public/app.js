@@ -16,6 +16,7 @@ const ALL_CATS = HAS_PHOTOS() ? [...CAT_ORDER, 'foto'] : CAT_ORDER;
 
 // Englische Fragentexte (werden nur bei Bedarf geladen)
 let EN = {};
+let COMMUNITY = [];
 const qText = q => (LANG === 'en' && (q.q_en || EN[q.id]?.q)) || q.q;
 const qFact = q => (LANG === 'en' && (q.f_en || EN[q.id]?.f)) || q.fact;
 
@@ -235,8 +236,8 @@ async function syncScore() {
 const sumPts = ans => ans.reduce((s, a) => s + a.pts, 0);
 
 // ---------------- Abzeichen ----------------
-const BADGES = ['first', 'streak3', 'streak7', 'streak30', 'thin', 'perfect', 's3000', 's4000', 'joker3', 'jokerMiss', 'allcats', ...(HAS_PHOTOS() ? ['photo5'] : []), 'r100', 'r500', 'mpwin', 'mp5', 'group', 'archive3', 'night', 'calib'];
-const BADGE_ICON = { first: '1', streak3: '3', streak7: '7', streak30: '30', thin: '│', perfect: '5/5', s3000: '3k', s4000: '4k', joker3: 'J', jokerMiss: '!', allcats: '6', photo5: '◉', r100: '100', r500: '500', mpwin: '★', mp5: '5×', group: '◎', archive3: 'A', night: '☾', calib: '≈' };
+const BADGES = ['first', 'streak3', 'streak7', 'streak30', 'thin', 'perfect', 's3000', 's4000', 'joker3', 'jokerMiss', 'allcats', ...(HAS_PHOTOS() ? ['photo5'] : []), 'r100', 'r500', 'mpwin', 'mp5', 'group', 'archive3', 'night', 'calib', 'monthwin'];
+const BADGE_ICON = { first: '1', streak3: '3', streak7: '7', streak30: '30', thin: '│', perfect: '5/5', s3000: '3k', s4000: '4k', joker3: 'J', jokerMiss: '!', allcats: '6', photo5: '◉', r100: '100', r500: '500', mpwin: '★', mp5: '5×', group: '◎', archive3: 'A', night: '☾', calib: '≈', monthwin: '♛' };
 function checkBadges() {
   const R = store.get('rounds', []), days = store.get('days', {}), got = store.get('badges', {}), st = streak();
   const n = R.length, hr = n ? R.filter(r => r.h).length / n : 0;
@@ -249,7 +250,7 @@ function checkBadges() {
     allcats: CAT_ORDER.every(c => hitCats.has(c)), photo5: R.filter(r => r.c === 'foto' && r.h).length >= 5,
     r100: n >= 100, r500: n >= 500, mpwin: store.get('mpWins', 0) >= 1, mp5: store.get('mpGames', 0) >= 5,
     group: store.get('groups', []).length >= 1, archive3: store.get('archDone', []).length >= 3,
-    night: store.get('nightOwl', false), calib: n >= 50 && hr >= 0.65 && hr <= 0.8,
+    night: store.get('nightOwl', false), calib: n >= 50 && hr >= 0.65 && hr <= 0.8, monthwin: store.get('monthWins', 0) >= 1,
   };
   const fresh = BADGES.filter(b => cond[b] && !got[b]);
   if (!fresh.length) return;
@@ -270,6 +271,7 @@ const MPV = ['lobby', 'mpgame', 'mpfinal'];
 function show(v) {
   if (current !== v && MPV.includes(current) && !MPV.includes(v) && v !== 'mp') mpLeave();
   if (current === 'group' && v !== 'group' && location.hash.startsWith('#gruppe-')) history.replaceState(null, '', location.pathname);
+  const prevView = current;
   current = v;
   $$('.view').forEach(s => s.hidden = s.id !== 'v-' + v);
   $$('.navbtn[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === v));
@@ -278,6 +280,11 @@ function show(v) {
   if (v === 'archive') renderArchive();
   if (v === 'mp') renderMpEntry();
   if (v === 'leagues') renderLeagues();
+  if (v === 'submit') renderSubmit();
+  if (v === 'profile') renderPush();
+  // Herausforderungs-Link aus der Adresse entfernen, sobald man die Herausforderung verlässt (nicht beim Start)
+  const DV = ['duel', 'end', 'play'];
+  if (DV.includes(prevView) && !DV.includes(v) && location.hash.startsWith('#duell-')) history.replaceState(null, '', location.pathname);
   window.scrollTo({ top: 0 });
 }
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) show(g.dataset.go); });
@@ -358,7 +365,7 @@ function startDaily(d = today()) {
 }
 function startTraining() { solo.mode = 'train'; solo.score = 0; solo.trainHist = []; solo.idx = 0; show('play'); loadQ(); }
 function nextTrainQ() {
-  const pool = QUESTIONS.filter(q => !solo.recent.includes(q.id));
+  const pool = [...QUESTIONS, ...COMMUNITY].filter(q => !solo.recent.includes(q.id));
   const q = pool[Math.floor(Math.random() * pool.length)];
   solo.recent = [...solo.recent, q.id].slice(-120);
   return q;
@@ -367,6 +374,8 @@ function loadQ() {
   const q = solo.q = solo.mode === 'daily' ? solo.qs[solo.idx] : nextTrainQ();
   solo.joker = false;
   catChip($('#play-cat'), q); $('#play-q').textContent = qText(q); setPhoto($('#play-photo'), q);
+  if (q.community) $('#play-cat').textContent += ' · ' + t('cm.by', { n: q.by || 'Anonym' });
+  $('#report-box').open = false; $('#rp-msg').textContent = ''; $('#rp-note').value = '';
   playTape.setQuestion(q); updReadout();
   $('#play-score').textContent = nf(solo.score, 0);
   const jb = $('#joker-btn');
@@ -426,10 +435,19 @@ $('#next-btn').onclick = () => {
 
 // ---------------- Tages-Ergebnis ----------------
 function gridOf(ans) { return ans.map(a => a.hit ? (a.w < 0.12 ? '🟩' : '🟨') : '🟥').join('') + (ans.some(a => a.joker) ? (ans.find(a => a.joker).hit ? ' 🔥' : ' 💥') : ''); }
+// Serie: ein verpasster Tag pro Kalenderwoche wird überbrückt, zwei verpasste Tage hintereinander nicht
+const weekKey = d => { const x = new Date(d); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return ymd(x); };
 function streak() {
-  const days = store.get('days', {}); let n = 0; const d = new Date();
+  const days = store.get('days', {}); let n = 0; const d = new Date(); const used = new Set();
   if (!days[today()]) d.setDate(d.getDate() - 1);
-  while (days[ymd(d)]) { n++; d.setDate(d.getDate() - 1); }
+  for (let guard = 0; guard < 3000; guard++) {
+    if (days[ymd(d)]) { n++; d.setDate(d.getDate() - 1); continue; }
+    const prev = new Date(d); prev.setDate(prev.getDate() - 1);
+    if (n > 0 || days[ymd(prev)]) {
+      if (!used.has(weekKey(d)) && days[ymd(prev)]) { used.add(weekKey(d)); d.setDate(d.getDate() - 1); continue; }
+    }
+    break;
+  }
   return n;
 }
 let cdTimer;
@@ -455,6 +473,8 @@ function showEnd() {
   clearInterval(cdTimer);
   const tick = () => { const n = new Date(), m = new Date(n); m.setHours(24, 0, 0, 0); const s = Math.max(0, Math.floor((m - n) / 1000)); $('#countdown').textContent = `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; if (current !== 'end') clearInterval(cdTimer); };
   tick(); cdTimer = setInterval(tick, 1000);
+  renderDuel(d, ds);
+  renderPush();
   $('#end-board').hidden = !API || !isToday;
   if (API && isToday) {
     $('#name-input').value = getName();
@@ -470,6 +490,155 @@ $('#share-btn').onclick = async () => {
   try { await navigator.clipboard.writeText(solo.share); $('#share-msg').textContent = t('end.copied'); }
   catch { const ta = $('#share-fallback'); ta.hidden = false; ta.value = solo.share; ta.select(); $('#share-msg').textContent = t('end.copyFail'); }
 };
+async function shareImage() {
+  const d = solo.date || today(), ds = store.get('daily.' + d); if (!ds) return;
+  try { await document.fonts.ready; } catch {}
+  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'), Y = '#ffd400', R = '#e4002b';
+  x.fillStyle = '#111'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#fff'; x.font = '800 92px "Barlow Condensed", sans-serif'; x.fillText('Spanne', 70, 150);
+  x.fillStyle = '#aaa'; x.font = '600 40px Barlow, sans-serif'; x.fillText(`#${dayIndex(d) + 1} · ${fmtDate(d, { day: 'numeric', month: 'long', year: 'numeric' })}`, 72, 210);
+  const total = sumPts(ds.answers);
+  x.fillStyle = Y; x.font = '800 210px "Barlow Condensed", sans-serif'; x.fillText(nf(total, 0), 66, 420);
+  x.fillStyle = '#fff'; x.font = '600 44px Barlow, sans-serif'; x.fillText(t('img.points'), 76, 480);
+  ds.answers.forEach((a, i) => {
+    const q = QUESTIONS.find(z => z.id === a.id); if (!q) return;
+    const top = 550 + i * 128, L = 70, TW = W - 140;
+    x.fillStyle = '#ddd'; x.font = '600 36px Barlow, sans-serif'; x.fillText(catText(q.cat, CATS[q.cat].label), L, top);
+    x.textAlign = 'right'; x.fillStyle = a.hit ? '#3ccf91' : '#ff4d5e'; x.font = '800 46px "Barlow Condensed", sans-serif';
+    x.fillText((a.pts > 0 ? '+' : '') + nf(a.pts, 0) + (a.joker ? ' J' : ''), W - 70, top); x.textAlign = 'left';
+    const ty = top + 22, th = 54;
+    x.fillStyle = '#6b5a00'; x.fillRect(L, ty, TW, th);
+    for (let k = 0; k <= 20; k++) { x.fillStyle = '#111'; x.fillRect(L + k * TW / 20, ty, 3, k % 5 ? 14 : 26); }
+    const p0 = toPos(q, a.lo), p1 = toPos(q, a.hi), pa = toPos(q, q.a);
+    x.fillStyle = Y; x.fillRect(L + p0 * TW, ty, Math.max(6, (p1 - p0) * TW), th);
+    x.strokeStyle = '#fff'; x.lineWidth = 5; x.strokeRect(L + p0 * TW, ty - 4, Math.max(6, (p1 - p0) * TW), th + 8);
+    x.fillStyle = R; x.fillRect(L + pa * TW - 4, ty - 14, 8, th + 28);
+  });
+  x.fillStyle = Y; x.font = '800 60px "Barlow Condensed", sans-serif'; x.fillText(t('img.cta'), 70, H - 110);
+  x.fillStyle = '#aaa'; x.font = '600 36px Barlow, sans-serif'; x.fillText(location.host || 'spanne', 70, H - 60);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  const file = new File([blob], `spanne-${dayIndex(d) + 1}.png`, { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], text: solo.share }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+  const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+  $('#share-msg').textContent = t('sh.imgSaved');
+}
+$('#share-img-btn').onclick = () => shareImage();
+
+// ---------- Herausforderung ----------
+const b64e = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64d = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))));
+function duelLink(d) {
+  const ds = store.get('daily.' + d);
+  return `${location.origin}${location.pathname}#duell-${b64e({ d, n: getName() || '?', a: ds.answers.map(a => [a.lo, a.hi, a.joker ? 1 : 0]) })}`;
+}
+function duelScore(duel) {
+  const qs = dailyQuestions(duel.d);
+  return duel.a.map((r, i) => { const q = qs[i], res = scoreRange(q, r[0], r[1]); return r[2] ? (res.hit ? res.pts * 2 : JOKER_MISS) : res.pts; });
+}
+function parseDuel(code) {
+  try {
+    const o = b64d(code);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(o.d) || !Array.isArray(o.a) || o.a.length !== 5 || !o.a.every(r => Array.isArray(r) && r.slice(0, 2).every(Number.isFinite))) return null;
+    if (dayIndex(o.d) < 0) return null;
+    return { d: o.d, n: String(o.n || '?').slice(0, 16), a: o.a.map(r => [Number(r[0]), Number(r[1]), r[2] ? 1 : 0]) };
+  } catch { return null; }
+}
+function openDuel(code) {
+  const duel = parseDuel(code);
+  if (!duel) { show('home'); toast(t('du.bad')); return; }
+  if (duel.d > today()) duel.d = today();
+  store.set('duel', duel);
+  const ds = store.get('daily.' + duel.d);
+  if (ds?.answers.length >= 5) { solo.date = duel.d; showEnd(); return; }
+  show('duel');
+  $('#duel-intro').textContent = t('du.intro', { n: duel.n, no: dayIndex(duel.d) + 1, s: nf(duelScore(duel).reduce((a, b) => a + b, 0), 0) });
+}
+$('#duel-play').onclick = () => { const duel = store.get('duel'); if (duel) startDaily(duel.d); };
+function renderDuel(d, ds) {
+  const box = $('#end-duel'), duel = store.get('duel');
+  if (!duel || duel.d !== d) { box.hidden = true; return; }
+  const theirs = duelScore(duel), mineT = sumPts(ds.answers), theirT = theirs.reduce((a, b) => a + b, 0);
+  const qs = dailyQuestions(d);
+  const verdict = mineT > theirT ? t('du.win') : mineT < theirT ? t('du.lose', { n: duel.n }) : t('du.tie');
+  box.hidden = false;
+  box.innerHTML = `<h3>${esc(t('du.vs', { n: duel.n }))}: ${nf(mineT, 0)} : ${nf(theirT, 0)}</h3><p class="duel-v ${mineT >= theirT ? 'win' : 'lose'}">${esc(verdict)}</p>
+    <table class="duelt"><thead><tr><th></th><th>${esc(t('du.you'))}</th><th>${esc(duel.n)}</th></tr></thead><tbody>${qs.map((q, i) => {
+      const m = ds.answers[i]?.pts ?? 0, o = theirs[i];
+      return `<tr><td>${esc(qText(q))}</td><td class="${m > o ? 'w' : ''}">${nf(m, 0)}</td><td class="${o > m ? 'w' : ''}">${nf(o, 0)}</td></tr>`;
+    }).join('')}</tbody></table>`;
+}
+$('#duel-btn').onclick = async () => {
+  const d = solo.date || today(), ds = store.get('daily.' + d); if (!ds) return;
+  const link = duelLink(d), text = t('sh.duelText', { s: nf(sumPts(ds.answers), 0), no: dayIndex(d) + 1 });
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ text, url: link }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text + '\n' + link); $('#share-msg').textContent = t('sh.duelCopied'); }
+  catch { const ta = $('#share-fallback'); ta.hidden = false; ta.value = text + '\n' + link; ta.select(); }
+};
+
+// ---------- Push-Erinnerung ----------
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const urlB64 = b => { const p = '='.repeat((4 - b.length % 4) % 4), r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map(ch => ch.charCodeAt(0))); };
+async function pushState() {
+  if (!API || !location.protocol.startsWith('http')) return 'hidden';
+  if (!pushSupported()) return isIOS() && !standalone() ? 'ios' : 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  try { const reg = await navigator.serviceWorker.getRegistration(); const sub = await reg?.pushManager.getSubscription(); return sub ? 'on' : 'off'; } catch { return 'off'; }
+}
+async function renderPush() {
+  const st = await pushState();
+  $$('[data-push]').forEach(p => {
+    p.hidden = st === 'hidden';
+    const msg = p.querySelector('.pmsg'), btn = p.querySelector('.ptoggle');
+    msg.textContent = st === 'on' ? t('pu.active') : st === 'ios' ? t('pu.ios') : st === 'denied' ? t('pu.denied') : st === 'unsupported' ? t('pu.unsupported') : '';
+    btn.hidden = !(st === 'on' || st === 'off');
+    btn.textContent = st === 'on' ? t('pu.off') : t('pu.on');
+    btn.className = 'btn ptoggle' + (st === 'off' ? ' primary' : '');
+  });
+}
+async function togglePush() {
+  try {
+    const reg = await navigator.serviceWorker.register('sw.js');
+    const cur = await reg.pushManager.getSubscription();
+    if (cur) { await api('api/push/unsubscribe', { endpoint: cur.endpoint }).catch(() => {}); await cur.unsubscribe(); }
+    else {
+      if (await Notification.requestPermission() !== 'granted') return renderPush();
+      const { key } = await api('api/push/key');
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(key) });
+      await api('api/push/subscribe', { sub: sub.toJSON(), pid: pid(), lang: LANG });
+    }
+  } catch { $$('[data-push] .pmsg').forEach(m => m.textContent = t('pu.error')); return; }
+  renderPush();
+}
+$$('[data-push] .ptoggle').forEach(b => b.onclick = () => togglePush());
+
+// ---------- Frage melden ----------
+$('#report-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!API || !solo.q) { $('#rp-msg').textContent = t('rp.error'); return; }
+  try { await api('api/report', { qid: solo.q.id, reason: $('#rp-reason').value, note: $('#rp-note').value, pid: pid(), lang: LANG }); $('#rp-msg').textContent = t('rp.thanks'); $('#rp-note').value = ''; }
+  catch { $('#rp-msg').textContent = t('rp.error'); }
+});
+
+// ---------- Frage einreichen ----------
+function renderSubmit() {
+  $('#sb-offline').hidden = API; $('#sb-form').hidden = !API;
+  $('#sb-cat').innerHTML = `<option value="" disabled selected>–</option>` + CAT_ORDER.map(c => `<option value="${c}">${esc(catText(c, CATS[c].label))}</option>`).join('');
+  $('#sb-name').value = getName(); $('#sb-msg').textContent = '';
+}
+$('#sb-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('#sb-q').value.trim(), a = $('#sb-a').value.trim();
+  if (q.length < 10 || !a || !$('#sb-cat').value) { $('#sb-msg').textContent = t('sb.error'); return; }
+  const name = setName($('#sb-name').value) || 'Anonym';
+  try {
+    await api('api/submit', { pid: pid(), name, cat: $('#sb-cat').value, q, a, unit: $('#sb-unit').value, fact: $('#sb-fact').value, source: $('#sb-source').value });
+    $('#sb-msg').textContent = t('sb.thanks'); ['#sb-q', '#sb-a', '#sb-unit', '#sb-fact', '#sb-source'].forEach(id => $(id).value = '');
+  } catch (err) { $('#sb-msg').textContent = err.status === 429 ? t('sb.limit') : t('sb.error'); }
+});
+
 $('#name-form').addEventListener('submit', e => { e.preventDefault(); if (setName($('#name-input').value)) submitScore(solo.date || today()); });
 async function submitScore(date) {
   const ds = store.get('daily.' + date); if (!ds) return;
@@ -532,6 +701,7 @@ $$('#lg-tabs button').forEach(b => b.onclick = () => { lgPeriod = b.dataset.p; r
 async function loadRanking() {
   const d = today(), list = $('#lg-list'), me = $('#lg-me'), per = $('#lg-period');
   list.innerHTML = ''; me.textContent = ''; per.textContent = '';
+  $('#lg-lastmonth').hidden = true;
   try {
     if (lgPeriod === 'today') {
       const b = await api(`api/leaderboard?date=${d}&pid=${encodeURIComponent(pid())}`);
@@ -544,6 +714,12 @@ async function loadRanking() {
       per.textContent = t('lg.period', { from: fmtDate(b.from, { day: 'numeric', month: 'short' }), to: fmtDate(b.to, { day: 'numeric', month: 'short' }) });
       list.innerHTML = b.top.map(e => `<li class="${e.me ? 'me' : ''}"><span>${esc(e.name)}</span><span class="g">${esc(e.days === 1 ? t('lg.day1') : t('lg.days', { n: e.days }))}</span><span class="s">${nf(e.total, 0)}</span></li>`).join('') || `<li><span class="muted">${esc(t('board.empty'))}</span></li>`;
       me.textContent = b.me ? t('lg.you', { r: b.me.rank, t: nf(b.me.total, 0) }) : t('lg.notYet');
+      const lm = $('#lg-lastmonth');
+      lm.hidden = !(lgPeriod === 'month' && b.lastMonth);
+      if (!lm.hidden) {
+        lm.textContent = t('lg.lastMonth', { m: fmtDate(b.lastMonth.from, { month: 'long' }) }) + ': ' + b.lastMonth.top.map((e, i) => `${['🥇', '🥈', '🥉'][i]} ${e.name} (${nf(e.total, 0)})`).join('   ');
+        if (b.lastMonth.top[0]?.me) { const k = 'monthWon.' + b.lastMonth.from; if (!store.get(k)) { store.set(k, true); bump('monthWins'); checkBadges(); } }
+      }
     }
   } catch { list.innerHTML = `<li><span class="muted">${esc(t('lg.error'))}</span></li>`; }
 }
@@ -625,7 +801,7 @@ function renderProfile() {
   const tip = n >= 8 ? t('pr.tip', { h: nf(hr * 100, 0), w: nf(aw * 100, 0) }) : '';
   $('#ptype').innerHTML = `${typeIcon(TYPES[key])}<div><h3>${esc(t(`type.${key}.t`))}</h3><p>${esc(t(`type.${key}.d`) + tip)}</p></div>`;
   const best = Math.max(0, ...Object.values(days).map(d => d.s));
-  const stats = [[nf(n, 0), 'pr.s.rounds'], [n ? nf(hr * 100, 0) + ' %' : '–', 'pr.s.hit'], [n ? nf(aw * 100, 0) + ' %' : '–', 'pr.s.width'], [n ? nf(ap, 0) : '–', 'pr.s.pts'], [best ? nf(best, 0) : '–', 'pr.s.best'], [streak(), 'pr.s.streak']];
+  const stats = [[nf(n, 0), 'pr.s.rounds'], [n ? nf(hr * 100, 0) + ' %' : '–', 'pr.s.hit'], [n ? nf(aw * 100, 0) + ' %' : '–', 'pr.s.width'], [n ? nf(ap, 0) : '–', 'pr.s.pts'], [best ? nf(best, 0) : '–', 'pr.s.best'], [streak(), 'pr.s.streak2']];
   $('#pstats').innerHTML = stats.map(([v, l]) => `<div class="stat"><b>${v}</b><span>${esc(t(l))}</span></div>`).join('');
   const got = store.get('badges', {});
   $('#pbadge-count').textContent = t('pr.badgesCount', { n: BADGES.filter(b => got[b]).length, m: BADGES.length });
@@ -816,7 +992,11 @@ $('#final-quick').onclick = () => mpSend({ t: 'quick', name: getName() || 'Anony
   $('#foot-count').textContent = t('foot.count', { n: QUESTIONS.length });
   show('home');
   API = await checkServer();
-  if (API) { renderHome(); syncScore(); }
+  if (API) {
+    renderHome(); syncScore();
+    api('api/community').then(r => { COMMUNITY = (r.questions || []).filter(q => q && q.q && Number.isFinite(q.a)); }).catch(() => {});
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
   route();
   window.addEventListener('hashchange', route);
 })();
@@ -824,6 +1004,8 @@ $('#final-quick').onclick = () => mpSend({ t: 'quick', name: getName() || 'Anony
 function route() {
   const room = location.hash.match(/^#raum-([A-Za-z]{4})$/);
   const group = location.hash.match(/^#gruppe-([A-Za-z0-9]{6})$/);
+  const duel = location.hash.match(/^#duell-([A-Za-z0-9_-]{10,2000})$/);
+  if (duel) { openDuel(duel[1]); return; }
   if (room) {
     const code = room[1].toUpperCase();
     if (mp.code === code) return;

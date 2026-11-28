@@ -1,0 +1,17 @@
+# Weckt den Spanne-Server jeden Abend und löst die Push-Erinnerung aus.
+# Der Server sendet höchstens einmal pro Tag und nur ab 18 Uhr deutscher Zeit.
+name: Tägliche Erinnerung
+on:
+  schedule:
+    - cron: '20 17 * * *'   # 18:20 MEZ (19:20 MESZ)
+  workflow_dispatch:
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Server wecken und Erinnerung auslösen
+        run: |
+          for i in 1 2 3 4; do
+            curl -fsS --max-time 90 https://spanne.onrender.com/api/cron/remind && break
+            sleep 30
+          done

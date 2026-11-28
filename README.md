@@ -15,6 +15,11 @@ Du gibst keine Zahl ab, sondern einen **Bereich**. Liegt die richtige Antwort da
 - **Ligen**: Bestenliste für heute, diese Woche und diesen Monat.
 - **Freundesgruppen**: Gruppe gründen, Code oder Link teilen, eigene Wochenliga (Montag bis Sonntag) mit Wochensieger.
 - **Archiv**: jedes vergangene Tagesrätsel nachspielen.
+- **Teilen**: Ergebnis als Text, als Bild (Maßband-Grafik) oder als **Herausforderung**: Der Link enthält deine Spannen, Freunde spielen dieselben Fragen und sehen danach den direkten Vergleich.
+- **Serien-Schutz**: ein verpasster Tag pro Woche bricht die Serie nicht ab.
+- **Monatssieger** in der Monatsrangliste, mit Abzeichen.
+- **Tägliche Erinnerung** per Push-Nachricht (auf iPhone/iPad nur, wenn Spanne auf dem Home-Bildschirm liegt).
+- **Fragen melden und einreichen**: Spielende melden Fehler oder schlagen Fragen vor. Freigegebene Fragen erscheinen im Training und im Live-Spiel.
 - **Profil**: Trefferquote, Breite, Kategorien, Diagramm „Mut gegen Treffer“, Spielertyp und 20 **Abzeichen**.
 - **Deutsch und Englisch**: Sprache wird automatisch erkannt und lässt sich oben umschalten. Alle Fragen sind übersetzt.
 - **Als App aufs Handy**: in Safari Teilen → „Zum Home-Bildschirm“.
@@ -43,6 +48,17 @@ Ohne Datenbank speichert der Server alles in `data/store.json`. Beim kostenlosen
 5. Prüfen: `https://<deine-seite>/api/health` zeigt `"store":"postgres"`.
 
 Die Tabellen legt der Server beim Start selbst an. Andere Postgres-Anbieter (Supabase, Render Postgres, eigener Server) funktionieren genauso.
+
+## Admin-Seite
+
+Unter `/admin` siehst du Spielerzahlen, die Schwierigkeit jeder Frage, gemeldete Fehler und eingereichte Fragen zum Freigeben.
+
+1. Bei Render → **Environment** → **Add Environment Variable**: Key `ADMIN_TOKEN`, Value ein langes Passwort deiner Wahl (mindestens 8 Zeichen).
+2. `https://<deine-seite>/admin` öffnen und das Passwort eingeben. Es wird nur auf deinem Gerät gespeichert.
+
+## Tägliche Erinnerung
+
+Die Erinnerung verschickt der Server, wenn `/api/cron/remind` aufgerufen wird (frühestens ab 18 Uhr, höchstens einmal pro Tag, nur an Abonnenten ohne heutiges Ergebnis). Den Aufruf übernimmt der GitHub-Workflow `.github/workflows/erinnerung.yml` jeden Abend; er weckt dabei auch den schlafenden Render-Dienst. Die Schlüssel für Push-Nachrichten erzeugt der Server selbst und speichert sie in der Datenbank.
 
 ## Eigene Adresse (Domain)
 

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Spanne Admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#111,#f3f3f0);--muted:light-dark(#5b5b55,#a9a9a2);--line:light-dark(#e4e4de,#2b2b28);--panel:light-dark(#f6f6f2,#1a1a18);--tape:#ffd400;--red:light-dark(#e4002b,#ff4d5e);--green:light-dark(#00875a,#3ccf91)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;padding:20px max(4vw,16px) 60px;max-width:1000px;margin-inline:auto}
+h1,h2{font-family:"Barlow Condensed",sans-serif;margin:0 0 10px;line-height:1.05}
+h1{font-size:40px}h2{font-size:28px;margin-top:28px}
+.panel{background:var(--panel);border-radius:14px;padding:16px 18px;margin:10px 0}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+button{font:inherit;font-weight:700;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 14px;cursor:pointer;min-height:42px}
+button.p{background:var(--tape);color:#111;border-color:#111}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px}
+.kpi{background:var(--panel);border-radius:12px;padding:12px}
+.kpi b{display:block;font:800 32px "Barlow Condensed",sans-serif}
+.kpi span{color:var(--muted);font-size:14px}
+.bars{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;height:140px;margin:8px 0 4px}
+.bars div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:12px}
+.bars i{display:block;width:100%;background:var(--tape);border:1px solid #111;border-radius:3px 3px 0 0}
+.bars span{color:var(--muted);font-size:11px;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}
+.muted{color:var(--muted)}.small{font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:8px}
+.err{color:var(--red);font-weight:600}
+.ok{color:var(--green);font-weight:600}
+</style>
+</head>
+<body>
+<h1>Spanne · Admin</h1>
+<div class="panel" id="login">
+  <p>Gib den Admin-Schlüssel ein. Er wird nur auf diesem Gerät gespeichert. Den Schlüssel legst du bei Render als Umgebungsvariable <b>ADMIN_TOKEN</b> fest (mindestens 8 Zeichen).</p>
+  <form class="row" id="login-form"><input id="token" type="password" autocomplete="current-password" placeholder="Admin-Schlüssel" style="flex:1"><button class="p">Anmelden</button></form>
+  <p class="err" id="login-err"></p>
+</div>
+<div id="app" hidden>
+  <div class="row"><button id="reload">Aktualisieren</button><button id="logout">Abmelden</button><span class="small muted" id="stamp"></span></div>
+  <h2>Heute</h2>
+  <div class="kpis" id="kpis"></div>
+  <h2>Spielende pro Tag</h2>
+  <div class="bars" id="bars"></div>
+  <h2>Fragen nach Schwierigkeit <span class="small muted">(letzte 30 Tage, schwerste zuerst)</span></h2>
+  <div class="scroll"><table id="qtable"></table></div>
+  <h2>Gemeldete Fragen</h2>
+  <div id="reports"></div>
+  <h2>Eingereichte Fragen</h2>
+  <div id="subs"></div>
+  <h2>Erinnerungen</h2>
+  <div class="panel"><p class="small">Sendet die Erinnerung sofort an alle Abonnenten, die heute noch nicht gespielt haben (zum Testen).</p><button id="pushtest">Erinnerung jetzt senden</button> <span class="small" id="pushmsg"></span></div>
+</div>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = (v, d = 0) => Number(v).toLocaleString('de-DE', { maximumFractionDigits: d });
+const CATS = { wann: 'Wann?', weit: 'Wie weit?', viele: 'Wie viele?', gross: 'Wie groß?', teuer: 'Wie teuer?', lange: 'Wie lange?', foto: 'Foto' };
+let token = ''; try { token = localStorage.getItem('spanne.admin') || ''; } catch {}
+async function api(path, body) {
+  const r = await fetch('/' + path.replace(/^\//, ''), { method: body ? 'POST' : 'GET', headers: { 'x-admin-token': token, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || 'http'), { code: j.error, status: r.status });
+  return j;
+}
+async function load() {
+  try {
+    const s = await api('api/admin/stats');
+    $('#login').hidden = true; $('#app').hidden = false;
+    $('#stamp').textContent = 'Stand ' + new Date().toLocaleTimeString('de-DE');
+    const k = [[s.players, 'Spielende heute'], [nf(s.avg), 'Ø Punkte heute'], [s.groups, 'Gruppen'], [s.pushSubs, 'Erinnerungs-Abos'], [s.rooms, 'Live-Räume jetzt'], [s.openReports, 'offene Meldungen'], [s.newSubmissions, 'neue Einreichungen'], [s.store, 'Speicher']];
+    $('#kpis').innerHTML = k.map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+    const max = Math.max(1, ...s.days.map(d => d.players));
+    $('#bars').innerHTML = s.days.map(d => `<div><span>${d.players || ''}</span><i style="height:${Math.max(2, d.players / max * 100)}%"></i><span>${d.date.slice(8)}.${d.date.slice(5, 7)}.</span></div>`).join('');
+    $('#qtable').innerHTML = '<thead><tr><th>Frage</th><th>Tag</th><th class="n">Spielende</th><th class="n">Treffer</th></tr></thead><tbody>' +
+      (s.questions.map(q => `<tr><td>${esc(q.q)} <span class="muted small">#${q.id} · ${esc(CATS[q.cat] || q.cat)}</span></td><td>${esc(q.date.slice(5))}</td><td class="n">${q.n}</td><td class="n" style="color:var(${q.rate < .25 ? '--red' : q.rate > .9 ? '--green' : '--ink'})">${nf(q.rate * 100)} %</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Noch keine Daten.</td></tr>') + '</tbody>';
+    loadReports(); loadSubs();
+  } catch (e) {
+    $('#app').hidden = true; $('#login').hidden = false;
+    $('#login-err').textContent = e.code === 'no-token' ? 'Auf dem Server ist noch kein ADMIN_TOKEN gesetzt. Lege ihn bei Render unter Environment an.' : e.status === 401 ? 'Der Schlüssel stimmt nicht.' : token ? 'Server nicht erreichbar.' : '';
+  }
+}
+async function loadReports() {
+  const { reports } = await api('api/admin/reports');
+  $('#reports').innerHTML = reports.length ? reports.map(r => `<div class="panel"><b>${esc(r.q || 'Frage #' + r.qid)}</b><div class="small muted">#${r.qid} · Antwort im Spiel: ${esc(r.a)} ${esc(r.unit === 'year' ? '' : r.unit)} · ${new Date(Number(r.t)).toLocaleString('de-DE')} · ${esc(r.lang)}</div>
+    <p><b>${esc({ answer: 'Antwort falsch', unclear: 'Frage unklar', typo: 'Tippfehler/Übersetzung', other: 'Sonstiges' }[r.reason] || r.reason)}</b>${r.note ? ': ' + esc(r.note) : ''}</p>
+    <button data-done="${r.id}">Erledigt</button></div>`).join('') : '<p class="muted">Keine offenen Meldungen.</p>';
+}
+function guessRange(d) {
+  const a = Number(d.a);
+  if (d.cat === 'wann') return { min: Math.max(-3000, Math.floor((a - 150) / 50) * 50), max: 2026, scale: 'lin' };
+  if (!(a > 0)) return { min: 1, max: 1000, scale: 'log' };
+  const p = Math.floor(Math.log10(a));
+  return { min: 10 ** (p - 2), max: 10 ** (p + 3), scale: 'log' };
+}
+async function loadSubs() {
+  const { submissions } = await api('api/admin/submissions?status=new');
+  $('#subs').innerHTML = submissions.length ? submissions.map(x => { const d = x.data, g = guessRange(d); return `<form class="panel" data-sub="${x.id}">
+    <div class="small muted">von ${esc(x.name)} · ${new Date(Number(x.t)).toLocaleString('de-DE')}${d.source ? ` · <a href="${/^https:\/\//.test(d.source) ? esc(d.source) : '#'}" rel="noopener" target="_blank">Quelle</a>` : ''}</div>
+    <label>Frage<input name="q" value="${esc(d.q)}"></label>
+    <div class="grid"><label>Kategorie<select name="cat">${Object.entries(CATS).filter(([c]) => c !== 'foto').map(([c, l]) => `<option value="${c}"${c === d.cat ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label>Antwort<input name="a" value="${esc(d.a)}"></label><label>Einheit<input name="unit" value="${esc(d.unit)}"></label><label>Nachkommastellen<input name="dec" value="0"></label></div>
+    <div class="grid"><label>Skala von<input name="min" value="${g.min}"></label><label>Skala bis<input name="max" value="${g.max}"></label><label>Skala<select name="scale"><option value="log"${g.scale === 'log' ? ' selected' : ''}>logarithmisch</option><option value="lin"${g.scale === 'lin' ? ' selected' : ''}>linear (Jahre)</option></select></label></div>
+    <label>Fakt<textarea name="fact" rows="2">${esc(d.fact)}</textarea></label>
+    <input type="hidden" name="source" value="${esc(d.source)}">
+    <div class="row"><button class="p" value="approve">Freigeben</button><button value="reject">Ablehnen</button><span class="small msg"></span></div></form>`; }).join('') : '<p class="muted">Keine neuen Einreichungen.</p>';
+}
+document.addEventListener('click', async e => {
+  const d = e.target.closest('[data-done]');
+  if (d) { await api('api/admin/report-done', { id: Number(d.dataset.done) }); loadReports(); }
+});
+document.addEventListener('submit', async e => {
+  const f = e.target.closest('[data-sub]'); if (!f) return;
+  e.preventDefault();
+  const action = e.submitter?.value || 'approve';
+  const data = Object.fromEntries(new FormData(f));
+  try { await api('api/admin/submission', { id: Number(f.dataset.sub), action, data }); loadSubs(); }
+  catch (err) { f.querySelector('.msg').textContent = err.code === 'werte' ? 'Werte prüfen: Antwort muss zwischen „von“ und „bis“ liegen, bei logarithmisch muss „von“ größer als 0 sein.' : 'Fehler beim Speichern.'; f.querySelector('.msg').className = 'small msg err'; }
+});
+$('#login-form').addEventListener('submit', e => { e.preventDefault(); token = $('#token').value.trim(); try { localStorage.setItem('spanne.admin', token); } catch {} load(); });
+$('#reload').onclick = load;
+$('#logout').onclick = () => { token = ''; try { localStorage.removeItem('spanne.admin'); } catch {} location.reload(); };
+$('#pushtest').onclick = async () => { try { const r = await api('api/admin/push-test', {}); $('#pushmsg').textContent = `Gesendet: ${r.sent ?? 0}, abgemeldet: ${r.gone ?? 0}, Abos: ${r.subs ?? 0}`; } catch { $('#pushmsg').textContent = 'Fehler beim Senden.'; } };
+if (token) load();
+}
+</script>
+</body>
+</html>

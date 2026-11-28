@@ -87,6 +87,12 @@
       <p class="res-ans" id="res-ans"></p>
       <p class="res-fact" id="res-fact"></p>
       <button class="btn primary big" id="next-btn"></button>
+      <details class="report" id="report-box"><summary data-i18n="rp.link"></summary>
+        <form id="report-form"><label for="rp-reason" data-i18n="rp.reason"></label>
+          <select id="rp-reason"><option value="answer" data-i18n="rp.r.answer"></option><option value="unclear" data-i18n="rp.r.unclear"></option><option value="typo" data-i18n="rp.r.typo"></option><option value="other" data-i18n="rp.r.other"></option></select>
+          <textarea id="rp-note" maxlength="500" rows="2" data-i18n-ph="rp.note" aria-label="Details"></textarea>
+          <button class="btn" data-i18n="rp.send"></button><span class="small muted" id="rp-msg"></span></form>
+      </details>
     </div>
   </section>
 
@@ -101,12 +107,15 @@
       </div>
       <div class="end-actions">
         <button class="btn primary big" id="share-btn" data-i18n="end.share"></button>
+        <div class="btnrow"><button class="btn" id="share-img-btn" data-i18n="sh.img"></button><button class="btn" id="duel-btn" data-i18n="sh.duel"></button></div>
         <textarea id="share-fallback" readonly hidden></textarea>
         <p class="muted small" id="share-msg"></p>
         <p class="muted" id="next-line"><span data-i18n="end.next"></span> <b id="countdown"></b></p>
       </div>
     </div>
+    <div class="duelbox" id="end-duel" hidden></div>
     <ol class="recap" id="end-recap"></ol>
+    <div class="panel push-panel" data-push hidden><h3 data-i18n="pu.title"></h3><p class="muted" data-i18n="pu.text"></p><p class="small pmsg"></p><button class="btn ptoggle"></button></div>
     <div class="board-wrap" id="end-board" hidden>
       <h3 data-i18n="end.board"></h3>
       <form class="namerow" id="name-form">
@@ -129,6 +138,7 @@
       <div class="seg tabs" id="lg-tabs" role="tablist"><button data-p="today" data-i18n="lg.today"></button><button data-p="week" data-i18n="lg.week"></button><button data-p="month" data-i18n="lg.month"></button></div>
       <p class="muted small" id="lg-period"></p>
       <p class="rankline" id="lg-me"></p>
+      <p class="lastmonth" id="lg-lastmonth" hidden></p>
       <ol class="board" id="lg-list"></ol>
 
       <h3 class="sec" data-i18n="lg.groups"></h3>
@@ -173,6 +183,7 @@
     <div class="ptype" id="ptype"></div>
     <div class="stats" id="pstats"></div>
     <div class="panel"><h3><span data-i18n="pr.badges"></span> <span class="muted small" id="pbadge-count"></span></h3><div class="badges" id="pbadges"></div></div>
+    <div class="panel push-panel" data-push hidden><h3 data-i18n="pu.title"></h3><p class="muted" data-i18n="pu.text"></p><p class="small pmsg"></p><button class="btn ptoggle"></button></div>
     <div class="pgrid">
       <div class="panel"><h3 data-i18n="pr.cats"></h3><div id="pcats"></div></div>
       <div class="panel"><h3 data-i18n="pr.scatter"></h3><div class="fig" id="pfig"></div><p class="muted small" data-i18n="pr.scatterNote"></p></div>
@@ -188,12 +199,36 @@
     <ul class="archive" id="archive-list"></ul>
   </section>
 
+  <!-- ============ HERAUSFORDERUNG ============ -->
+  <section id="v-duel" class="view band" hidden>
+    <span class="pill" data-i18n="du.title"></span>
+    <h2 class="vtitle duel-h" id="duel-intro"></h2>
+    <p class="muted" data-i18n="du.same"></p>
+    <button class="btn primary big" id="duel-play" data-i18n="du.play"></button>
+  </section>
+
+  <!-- ============ FRAGE EINREICHEN ============ -->
+  <section id="v-submit" class="view band" hidden>
+    <h2 class="vtitle" data-i18n="sb.title"></h2>
+    <p class="muted" data-i18n="sb.text"></p>
+    <p class="panel" id="sb-offline" data-i18n="sb.offline" hidden></p>
+    <form class="panel sbform" id="sb-form">
+      <label for="sb-cat" data-i18n="sb.cat"></label><select id="sb-cat"></select>
+      <label for="sb-q" data-i18n="sb.q"></label><input id="sb-q" maxlength="200" data-i18n-ph="sb.qPh">
+      <div class="two"><div><label for="sb-a" data-i18n="sb.a"></label><input id="sb-a" inputmode="decimal" maxlength="20"></div><div><label for="sb-unit" data-i18n="sb.unit"></label><input id="sb-unit" maxlength="20" data-i18n-ph="sb.unitPh"></div></div>
+      <label for="sb-fact" data-i18n="sb.fact"></label><textarea id="sb-fact" rows="3" maxlength="400"></textarea>
+      <label for="sb-source" data-i18n="sb.source"></label><input id="sb-source" maxlength="300" placeholder="https://">
+      <label for="sb-name" data-i18n="end.name"></label><input id="sb-name" maxlength="16" autocomplete="nickname">
+      <div class="row"><button class="btn primary" data-i18n="sb.send"></button><span id="sb-msg" class="small"></span></div>
+    </form>
+  </section>
+
   <!-- ============ REGELN ============ -->
   <section id="v-howto" class="view band" hidden>
     <h2 class="vtitle" data-i18n="rules.title"></h2>
     <ol class="steps">
       <li data-i18n-html="rules.1"></li><li data-i18n-html="rules.2"></li><li data-i18n-html="rules.3"></li>
-      <li data-i18n-html="rules.4"></li><li data-i18n-html="rules.5"></li><li data-i18n-html="rules.6"></li>
+      <li data-i18n-html="rules.4"></li><li data-i18n-html="rules.5"></li><li data-i18n-html="rules.6"></li><li data-i18n-html="rules.7"></li>
     </ol>
     <div class="panel tip" data-i18n-html="rules.tip"></div>
     <button class="btn primary" data-go="home" data-i18n="rules.go"></button>
@@ -271,6 +306,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<footer class="foot band"><span id="foot-count"></span><span class="muted" id="netstate"></span></footer>
+<footer class="foot band"><span id="foot-count"></span><button class="link small" data-go="submit" data-i18n="sb.link"></button><span class="muted" id="netstate"></span></footer>
 
 <script type="module" src="app.js"></script>
