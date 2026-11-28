@@ -47,6 +47,10 @@ const get = (p, h = {}) => fetch(U + p, { headers: h }).then(async r => [r.statu
       if (plan.kind === 'theme') assert.ok(qs.every(q => q.theme === plan.theme), ds + ' Thema');
     }
   });
+  await step('feste Tagesrätsel der ersten 60 Tage bleiben gleich', () => {
+    const snap = JSON.parse(fs.readFileSync(path.join(__dirname, 'days.json'), 'utf8'));
+    for (const [ds, ids] of Object.entries(snap)) assert.deepEqual(Q.dailyQuestions(ds).map(q => q.id), ids, 'Tagesrätsel verschoben: ' + ds);
+  });
   await step('Fotodateien vorhanden', () => { for (const q of Q.QUESTIONS.filter(q => q.img)) assert.ok(fs.existsSync(path.join(ROOT, 'public', q.img)), q.img); });
   await step('englische Texte für alle Grundfragen', async () => {
     const { EN } = await import(path.join(ROOT, 'public/questions_en.js'));
