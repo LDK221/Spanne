@@ -8,13 +8,15 @@
 <link rel="stylesheet" href="style.css">
 
 <header class="top band">
-  <button class="logo" id="go-home" aria-label="Zur Startseite">
+  <button class="logo" id="go-home" aria-label="Spanne">
     <svg viewBox="0 0 40 28" aria-hidden="true"><path d="M5 3v22M35 3v22" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M5 14h30" stroke="var(--red)" stroke-width="3.5"/></svg>
     <span>Spanne</span>
   </button>
   <nav class="topnav">
-    <button data-go="profile" class="navbtn">Profil</button>
-    <button data-go="howto" class="navbtn">Regeln</button>
+    <button data-go="leagues" class="navbtn" data-i18n="nav.leagues"></button>
+    <button data-go="profile" class="navbtn" data-i18n="nav.profile"></button>
+    <button data-go="howto" class="navbtn" data-i18n="nav.rules"></button>
+    <button id="lang-btn" class="navbtn lang" data-i18n="nav.lang" data-i18n-aria="nav.langLabel"></button>
   </nav>
 </header>
 
@@ -22,60 +24,69 @@
   <!-- ============ START ============ -->
   <section id="v-home" class="view band">
     <div class="hero">
-      <h1>Wie sicher bist du dir wirklich?</h1>
-      <p class="lede">Gib keine Zahl ab, sondern einen Bereich. Trifft die Antwort, gibt es Punkte, und je enger dein Bereich, desto mehr. Daneben bedeutet null.</p>
+      <h1 data-i18n="home.title"></h1>
+      <p class="lede" data-i18n="home.lede"></p>
     </div>
     <div class="demo" id="demo" aria-hidden="true"></div>
 
     <div class="cards">
       <article class="card daily" id="daily-card">
-        <div class="card-head"><span class="pill">Tagesrätsel <b id="daily-no"></b></span><span class="muted" id="daily-date"></span></div>
-        <h2 id="daily-title">5 Fragen, ein Joker</h2>
-        <p id="daily-sub" class="muted">Jeden Tag die gleichen Fragen für alle. Dauert etwa drei Minuten.</p>
-        <div class="row"><button class="btn primary" id="daily-btn">Jetzt spielen</button><span class="streak" id="streak"></span></div>
+        <div class="card-head"><span class="pill"><span data-i18n="daily.pill"></span> <b id="daily-no"></b></span><span class="muted" id="daily-date"></span></div>
+        <h2 id="daily-title"></h2>
+        <p class="theme-line" id="daily-theme"></p>
+        <p id="daily-sub" class="muted"></p>
+        <div class="row"><button class="btn primary" id="daily-btn"></button><span class="streak" id="streak"></span></div>
       </article>
       <article class="card">
-        <h3>Live gegen andere</h3>
-        <p class="muted">Bis zu 8 Leute in einem Raum. Alle setzen geheim, dann werden die Spannen aufgedeckt, und du darfst nur noch enger werden.</p>
-        <button class="btn" data-go="mp">Raum öffnen</button>
+        <h3 data-i18n="card.live"></h3>
+        <p class="muted" data-i18n="card.liveText"></p>
+        <p class="small live-wait" id="home-waiting"></p>
+        <div class="btnrow"><button class="btn" id="home-quick" data-i18n="card.quick"></button><button class="btn" data-go="mp" data-i18n="card.friends"></button></div>
       </article>
       <article class="card">
-        <h3>Training ohne Ende</h3>
-        <p class="muted">Zufällige Fragen aus allen Kategorien. Ideal, um dein Gespür für die eigene Unsicherheit zu schärfen.</p>
-        <button class="btn" id="train-btn">Trainieren</button>
+        <h3 data-i18n="card.train"></h3>
+        <p class="muted" data-i18n="card.trainText"></p>
+        <button class="btn" id="train-btn" data-i18n="card.trainBtn"></button>
       </article>
     </div>
 
-    <div class="row archive-row"><button class="link" id="archive-btn" hidden>Frühere Tagesrätsel im Archiv nachspielen →</button></div>
+    <div class="row archive-row"><button class="link" id="archive-btn" data-i18n="home.archive" hidden></button></div>
 
-    <div class="board-wrap" id="home-board" hidden>
-      <h3>Heute ganz vorne</h3>
-      <ol class="board" id="home-board-list"></ol>
+    <div class="home-lower">
+      <div class="board-wrap" id="home-board" hidden>
+        <h3 data-i18n="home.board"></h3>
+        <ol class="board" id="home-board-list"></ol>
+      </div>
+      <div class="board-wrap" id="home-groups" hidden>
+        <h3 data-i18n="home.groups"></h3>
+        <ul class="glist" id="home-groups-list"></ul>
+      </div>
     </div>
   </section>
 
   <!-- ============ SPIEL (solo) ============ -->
   <section id="v-play" class="view band" hidden>
     <div class="playbar">
-      <button class="link" data-go="home">← Zurück</button>
+      <button class="link" data-go="home" data-i18n="play.back"></button>
       <div class="dots" id="dots"></div>
-      <div class="scorebox"><span class="muted">Punkte</span> <b id="play-score">0</b></div>
+      <div class="scorebox"><span class="muted" data-i18n="play.points"></span> <b id="play-score">0</b></div>
     </div>
     <div class="qwrap">
       <span class="cat" id="play-cat"></span>
+      <figure class="photo" id="play-photo" hidden><img alt=""><figcaption></figcaption></figure>
       <h2 class="question" id="play-q"></h2>
     </div>
     <div class="tape-host" id="play-tape"></div>
     <div class="readout" id="play-readout"></div>
     <div class="controls" id="play-controls">
-      <button class="joker" id="joker-btn" aria-pressed="false" hidden><span class="jk">Joker</span><span class="muted small">doppelte Punkte, −300 bei Fehlschuss</span></button>
-      <button class="btn primary big" id="lock-btn">Spanne festlegen</button>
+      <button class="joker" id="joker-btn" aria-pressed="false" hidden><span class="jk" data-i18n="play.joker"></span><span class="muted small" data-i18n="play.jokerHint"></span></button>
+      <button class="btn primary big" id="lock-btn" data-i18n="play.lock"></button>
     </div>
     <div class="result" id="play-result" hidden>
       <div class="res-head"><b id="res-verdict"></b><span class="res-pts" id="res-pts"></span></div>
       <p class="res-ans" id="res-ans"></p>
       <p class="res-fact" id="res-fact"></p>
-      <button class="btn primary big" id="next-btn">Weiter</button>
+      <button class="btn primary big" id="next-btn"></button>
     </div>
   </section>
 
@@ -83,88 +94,132 @@
   <section id="v-end" class="view band" hidden>
     <div class="end-top">
       <div>
-        <span class="pill">Tagesrätsel <b id="end-no"></b></span>
+        <span class="pill"><span data-i18n="daily.pill"></span> <b id="end-no"></b></span>
         <div class="bignum" id="end-score">0</div>
         <div class="grid-emoji" id="end-grid"></div>
         <p class="muted" id="end-verdict"></p>
       </div>
       <div class="end-actions">
-        <button class="btn primary big" id="share-btn">Ergebnis teilen</button>
+        <button class="btn primary big" id="share-btn" data-i18n="end.share"></button>
         <textarea id="share-fallback" readonly hidden></textarea>
         <p class="muted small" id="share-msg"></p>
-        <p class="muted" id="next-line">Nächstes Rätsel in <b id="countdown"></b></p>
+        <p class="muted" id="next-line"><span data-i18n="end.next"></span> <b id="countdown"></b></p>
       </div>
     </div>
     <ol class="recap" id="end-recap"></ol>
     <div class="board-wrap" id="end-board" hidden>
-      <h3>Bestenliste heute</h3>
+      <h3 data-i18n="end.board"></h3>
       <form class="namerow" id="name-form">
-        <label for="name-input">Dein Name</label>
-        <input id="name-input" maxlength="16" autocomplete="nickname" placeholder="z. B. Kalle">
-        <button class="btn">Eintragen</button>
+        <label for="name-input" data-i18n="end.name"></label>
+        <input id="name-input" maxlength="16" autocomplete="nickname" data-i18n-ph="end.namePh">
+        <button class="btn" data-i18n="end.enter"></button>
       </form>
       <p class="rankline" id="rankline"></p>
       <div id="end-hist"></div>
       <ol class="board" id="end-board-list"></ol>
     </div>
-    <div class="row"><button class="btn" data-go="home">Zur Startseite</button><button class="btn" id="end-train">Weiter trainieren</button><button class="btn" data-go="archive">Archiv</button></div>
+    <div class="row"><button class="btn" data-go="home" data-i18n="end.home"></button><button class="btn" id="end-train" data-i18n="end.train"></button><button class="btn" data-go="leagues" data-i18n="end.leagues"></button><button class="btn" data-go="archive" data-i18n="end.archiveBtn"></button></div>
+  </section>
+
+  <!-- ============ LIGEN ============ -->
+  <section id="v-leagues" class="view band" hidden>
+    <h2 class="vtitle" data-i18n="lg.title"></h2>
+    <div class="panel" id="lg-offline" hidden><p data-i18n="lg.offline"></p></div>
+    <div id="lg-online">
+      <div class="seg tabs" id="lg-tabs" role="tablist"><button data-p="today" data-i18n="lg.today"></button><button data-p="week" data-i18n="lg.week"></button><button data-p="month" data-i18n="lg.month"></button></div>
+      <p class="muted small" id="lg-period"></p>
+      <p class="rankline" id="lg-me"></p>
+      <ol class="board" id="lg-list"></ol>
+
+      <h3 class="sec" data-i18n="lg.groups"></h3>
+      <p class="muted" data-i18n="lg.groupsText"></p>
+      <ul class="glist" id="lg-groups"></ul>
+      <div class="mp-entry">
+        <div class="panel"><label for="lg-name" data-i18n="lg.yourName"></label><input id="lg-name" maxlength="16" autocomplete="nickname" data-i18n-ph="mp.namePh"></div>
+        <form class="panel" id="lg-create-form">
+          <h3 data-i18n="lg.create"></h3>
+          <label for="lg-gname" data-i18n="lg.groupName"></label>
+          <div class="row tight"><input id="lg-gname" maxlength="24" data-i18n-ph="lg.createPh"><button class="btn primary" data-i18n="lg.create"></button></div>
+        </form>
+        <form class="panel" id="lg-join-form">
+          <h3 data-i18n="lg.joinTitle"></h3>
+          <label for="lg-code" data-i18n="lg.code"></label>
+          <div class="row tight"><input id="lg-code" maxlength="6" class="code-in" autocapitalize="characters" data-i18n-ph="lg.codePh"><button class="btn" data-i18n="lg.join"></button></div>
+        </form>
+        <p class="err" id="lg-err"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ GRUPPE ============ -->
+  <section id="v-group" class="view band" hidden>
+    <button class="link" data-go="leagues" data-i18n="gr.back"></button>
+    <div class="lobby-top">
+      <div><h2 class="vtitle" id="gr-name"></h2><span class="muted" data-i18n="gr.code"></span> <b class="gcode" id="gr-code"></b></div>
+      <div class="invite"><button class="btn" id="gr-invite" data-i18n="gr.invite"></button><p class="muted small" id="gr-invite-msg"></p></div>
+    </div>
+    <div class="panel" id="gr-join" hidden><p data-i18n="gr.notMember"></p><div class="row tight"><input id="gr-name-in" maxlength="16" data-i18n-ph="mp.namePh" aria-label="Name"><button class="btn primary" id="gr-join-btn" data-i18n="gr.joinBtn"></button></div><p class="err" id="gr-err"></p></div>
+    <div class="panel tip" id="gr-today" hidden><span data-i18n="gr.todayOpen"></span> <button class="btn primary" id="gr-play" data-i18n="gr.playNow"></button></div>
+    <h3 data-i18n="gr.week"></h3>
+    <p class="muted small" id="gr-period"></p>
+    <div class="scroll"><table class="week" id="gr-table"></table></div>
+    <p class="muted" id="gr-last"></p>
+    <div class="row"><button class="link" id="gr-leave" data-i18n="gr.leave"></button></div>
   </section>
 
   <!-- ============ PROFIL ============ -->
   <section id="v-profile" class="view band" hidden>
-    <h2 class="vtitle">Dein Kalibrierungs-Profil</h2>
+    <h2 class="vtitle" data-i18n="pr.title"></h2>
     <div class="ptype" id="ptype"></div>
     <div class="stats" id="pstats"></div>
+    <div class="panel"><h3><span data-i18n="pr.badges"></span> <span class="muted small" id="pbadge-count"></span></h3><div class="badges" id="pbadges"></div></div>
     <div class="pgrid">
-      <div class="panel"><h3>Trefferquote nach Kategorie</h3><div id="pcats"></div></div>
-      <div class="panel"><h3>Mut gegen Treffer</h3><div class="fig" id="pfig"></div><p class="muted small">Jeder Punkt ist eine deiner letzten Runden: links eng, rechts breit. Rot heißt daneben.</p></div>
+      <div class="panel"><h3 data-i18n="pr.cats"></h3><div id="pcats"></div></div>
+      <div class="panel"><h3 data-i18n="pr.scatter"></h3><div class="fig" id="pfig"></div><p class="muted small" data-i18n="pr.scatterNote"></p></div>
     </div>
-    <div class="panel"><h3>Letzte Tagesrätsel</h3><div id="pdays"></div></div>
-    <div class="row"><button class="btn" id="reset-profile">Profil zurücksetzen</button><span class="muted small" id="reset-msg"></span></div>
+    <div class="panel"><h3 data-i18n="pr.days"></h3><div id="pdays"></div></div>
+    <div class="row"><button class="btn" id="reset-profile" data-i18n="pr.reset"></button><span class="muted small" id="reset-msg"></span></div>
   </section>
 
   <!-- ============ ARCHIV ============ -->
   <section id="v-archive" class="view band" hidden>
-    <h2 class="vtitle">Archiv</h2>
-    <p class="muted">Alle bisherigen Tagesrätsel zum Nachspielen. Sie zählen fürs Profil, aber nicht für die Bestenliste und deine Serie.</p>
+    <h2 class="vtitle" data-i18n="arch.title"></h2>
+    <p class="muted" data-i18n="arch.text"></p>
     <ul class="archive" id="archive-list"></ul>
   </section>
 
   <!-- ============ REGELN ============ -->
   <section id="v-howto" class="view band" hidden>
-    <h2 class="vtitle">So funktioniert Spanne</h2>
+    <h2 class="vtitle" data-i18n="rules.title"></h2>
     <ol class="steps">
-      <li><b>Bereich ziehen.</b> Zieh die beiden schwarzen Backen auf dem Maßband auseinander oder zusammen. Mit + und − stellst du sie fein ein, die ganze Spanne kannst du auch in der Mitte greifen und verschieben.</li>
-      <li><b>Treffer oder nichts.</b> Liegt die richtige Antwort in deinem Bereich, bekommst du bis zu 1000 Punkte. Die Formel ist 1000 × (1 − Breite)³, wobei die Breite der Anteil am ganzen Maßband ist. Liegt sie daneben, gibt es 0 Punkte.</li>
-      <li><b>Der Joker.</b> Einmal pro Tagesrätsel kannst du alles setzen: doppelte Punkte bei einem Treffer, 300 Punkte Abzug bei einem Fehlschuss.</li>
-      <li><b>Große Zahlen.</b> Bei Entfernungen, Einwohnern oder Preisen ist das Maßband logarithmisch: Jeder Teilstrich bedeutet „zehnmal so viel“. So ist 100 bis 1000 genauso breit wie 1000 bis 10.000.</li>
-      <li><b>Live-Modus „Squeeze“.</b> Alle setzen ihren Bereich geheim. Dann werden alle Bereiche aufgedeckt, und du darfst deinen nur noch verkleinern. Der engste Treffer jeder Runde bekommt 250 Bonuspunkte.</li>
+      <li data-i18n-html="rules.1"></li><li data-i18n-html="rules.2"></li><li data-i18n-html="rules.3"></li>
+      <li data-i18n-html="rules.4"></li><li data-i18n-html="rules.5"></li><li data-i18n-html="rules.6"></li>
     </ol>
-    <div class="panel tip"><b>Die Strategie dahinter:</b> Wer immer trifft, setzt zu breit. Wer selten trifft, überschätzt sich. Die meisten Punkte holst du, wenn du etwa zwei von drei Fragen triffst. Dein Profil zeigt dir, wo du stehst.</div>
-    <button class="btn primary" data-go="home">Los geht’s</button>
+    <div class="panel tip" data-i18n-html="rules.tip"></div>
+    <button class="btn primary" data-go="home" data-i18n="rules.go"></button>
   </section>
 
   <!-- ============ MEHRSPIELER: EINSTIEG ============ -->
   <section id="v-mp" class="view band" hidden>
-    <h2 class="vtitle">Live-Raum</h2>
-    <div id="mp-offline" class="panel" hidden>
-      <h3>Mehrspieler braucht den Spanne-Server</h3>
-      <p>Diese Seite läuft gerade ohne Server, deshalb funktionieren nur Tagesrätsel, Training und Profil. Wenn du <code>npm start</code> im Projektordner ausführst oder die App online stellst (siehe README), sind Live-Räume und die Bestenliste dabei.</p>
-    </div>
+    <h2 class="vtitle" data-i18n="mp.title"></h2>
+    <div id="mp-offline" class="panel" hidden><h3 data-i18n="mp.offlineTitle"></h3><p data-i18n="mp.offline"></p></div>
     <div id="mp-entry" class="mp-entry">
-      <div class="panel">
-        <label for="mp-name">Dein Name</label>
-        <input id="mp-name" maxlength="16" autocomplete="nickname" placeholder="z. B. Kalle">
+      <div class="panel"><label for="mp-name" data-i18n="mp.name"></label><input id="mp-name" maxlength="16" autocomplete="nickname" data-i18n-ph="mp.namePh"></div>
+      <div class="panel quick">
+        <h3 data-i18n="mp.quickTitle"></h3>
+        <p class="muted" data-i18n="mp.quickText"></p>
+        <p class="small live-wait" id="mp-waiting"></p>
+        <button class="btn primary" id="mp-quick" data-i18n="mp.quickBtn"></button>
       </div>
       <div class="panel">
-        <h3>Neuen Raum erstellen</h3>
-        <p class="muted">Du bekommst einen Code, den du an deine Freunde schickst.</p>
-        <button class="btn primary" id="mp-create">Raum erstellen</button>
+        <h3 data-i18n="mp.createTitle"></h3>
+        <p class="muted" data-i18n="mp.createText"></p>
+        <button class="btn" id="mp-create" data-i18n="mp.createBtn"></button>
       </div>
       <form class="panel" id="mp-join-form">
-        <h3>Einem Raum beitreten</h3>
-        <label for="mp-code">Raum-Code</label>
-        <div class="row"><input id="mp-code" maxlength="4" placeholder="ABCD" class="code-in" autocapitalize="characters"><button class="btn">Beitreten</button></div>
+        <h3 data-i18n="mp.joinTitle"></h3>
+        <label for="mp-code" data-i18n="mp.code"></label>
+        <div class="row tight"><input id="mp-code" maxlength="4" placeholder="ABCD" class="code-in" autocapitalize="characters"><button class="btn" data-i18n="mp.join"></button></div>
       </form>
       <p class="err" id="mp-err"></p>
     </div>
@@ -172,19 +227,20 @@
 
   <!-- ============ MEHRSPIELER: LOBBY ============ -->
   <section id="v-lobby" class="view band" hidden>
-    <div class="lobby-top">
-      <div><span class="muted">Raum-Code</span><div class="roomcode" id="lobby-code"></div></div>
-      <div class="invite"><button class="btn" id="invite-btn">Einladungslink kopieren</button><p class="muted small" id="invite-msg"></p></div>
+    <div class="lobby-top" id="lobby-private">
+      <div><span class="muted" data-i18n="lb.code"></span><div class="roomcode" id="lobby-code"></div></div>
+      <div class="invite"><button class="btn" id="invite-btn" data-i18n="lb.invite"></button><p class="muted small" id="invite-msg"></p></div>
     </div>
-    <h3>Im Raum</h3>
+    <div class="panel quickwait" id="lobby-public" hidden><h2 data-i18n="lb.quickTitle"></h2><p class="big-wait" id="lobby-quick-msg"></p><div class="pulse" aria-hidden="true"><i></i><i></i><i></i></div></div>
+    <h3 data-i18n="lb.inRoom"></h3>
     <ul class="plist" id="lobby-players"></ul>
     <div class="panel" id="lobby-settings">
-      <h3>Einstellungen</h3>
-      <div class="seg" id="set-rounds" role="group" aria-label="Runden"><span>Runden</span><button data-v="5">5</button><button data-v="7">7</button><button data-v="10">10</button></div>
-      <div class="seg" id="set-time" role="group" aria-label="Zeit"><span>Zeit zum Setzen</span><button data-v="15000">15 s</button><button data-v="20000">20 s</button><button data-v="30000">30 s</button></div>
+      <h3 data-i18n="lb.settings"></h3>
+      <div class="seg" id="set-rounds" role="group"><span data-i18n="lb.rounds"></span><button data-v="5">5</button><button data-v="7">7</button><button data-v="10">10</button></div>
+      <div class="seg" id="set-time" role="group"><span data-i18n="lb.time"></span><button data-v="15000">15 s</button><button data-v="20000">20 s</button><button data-v="30000">30 s</button></div>
     </div>
-    <div class="row"><button class="btn primary big" id="lobby-start">Spiel starten</button><span class="muted" id="lobby-wait"></span></div>
-    <button class="link" id="lobby-leave">Raum verlassen</button>
+    <div class="row"><button class="btn primary big" id="lobby-start" data-i18n="lb.start"></button><span class="muted" id="lobby-wait"></span></div>
+    <button class="link" id="lobby-leave" data-i18n="lb.leave"></button>
   </section>
 
   <!-- ============ MEHRSPIELER: SPIEL ============ -->
@@ -192,27 +248,29 @@
     <div class="playbar">
       <span class="muted" id="mp-round"></span>
       <span class="phase" id="mp-phase"></span>
-      <span class="scorebox"><span class="muted">Du</span> <b id="mp-myscore">0</b></span>
+      <span class="scorebox"><span class="muted" data-i18n="g.you"></span> <b id="mp-myscore">0</b></span>
     </div>
     <div class="timer"><i id="mp-timer"></i></div>
-    <div class="qwrap"><span class="cat" id="mp-cat"></span><h2 class="question" id="mp-q"></h2></div>
+    <div class="qwrap"><span class="cat" id="mp-cat"></span><figure class="photo" id="mp-photo" hidden><img alt=""><figcaption></figcaption></figure><h2 class="question" id="mp-q"></h2></div>
     <div class="tape-host" id="mp-tape"></div>
     <div class="readout" id="mp-readout"></div>
     <p class="hint" id="mp-hint"></p>
-    <div class="controls"><button class="btn primary big" id="mp-lock">Fertig</button></div>
+    <div class="controls"><button class="btn primary big" id="mp-lock"></button></div>
     <div class="result" id="mp-result" hidden><p class="res-ans" id="mp-ans"></p><p class="res-fact" id="mp-fact"></p></div>
     <ul class="scores" id="mp-scores"></ul>
   </section>
 
   <!-- ============ MEHRSPIELER: ENDE ============ -->
   <section id="v-mpfinal" class="view band" hidden>
-    <h2 class="vtitle" id="final-title">Endstand</h2>
+    <h2 class="vtitle" id="final-title"></h2>
     <ol class="podium" id="final-list"></ol>
-    <div class="row"><button class="btn primary big" id="final-again">Noch eine Partie</button><button class="btn" id="final-lobby">Zur Lobby</button><button class="link" id="final-leave">Verlassen</button></div>
+    <div class="row"><button class="btn primary big" id="final-again" data-i18n="f.again"></button><button class="btn primary big" id="final-quick" data-i18n="f.nextQuick" hidden></button><button class="btn" id="final-lobby" data-i18n="f.lobby"></button><button class="link" id="final-leave" data-i18n="f.leave"></button></div>
     <p class="muted" id="final-wait"></p>
   </section>
 </main>
 
-<footer class="foot band"><span>Spanne · <span id="qcount"></span> Fragen in 6 Kategorien</span><span class="muted" id="netstate"></span></footer>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<footer class="foot band"><span id="foot-count"></span><span class="muted" id="netstate"></span></footer>
 
 <script type="module" src="app.js"></script>

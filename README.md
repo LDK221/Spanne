@@ -4,16 +4,22 @@ Das Schätzspiel, bei dem du auf dein eigenes Wissen wettest.
 
 Du gibst keine Zahl ab, sondern einen **Bereich**. Liegt die richtige Antwort darin, gibt es Punkte, und zwar umso mehr, je enger der Bereich ist: `1000 × (1 − Breite)³`. Liegt sie daneben, gibt es 0 Punkte.
 
-## Modi
+## Modi und Funktionen
 
-- **Tagesrätsel**: 5 Fragen pro Tag, für alle gleich, mit einem Joker (doppelte Punkte, −300 bei Fehlschuss). Dazu ein Emoji-Ergebnis zum Teilen und eine Tages-Bestenliste.
+- **Tagesrätsel**: 5 Fragen pro Tag, für alle gleich, mit einem Joker (doppelte Punkte, −300 bei Fehlschuss). Emoji-Ergebnis zum Teilen.
+- **Themen-Tage**: sonntags nur Sport, freitags Popkultur. An den anderen Tagen ist eine **Foto-Frage** dabei („Wann wurde dieses Foto aufgenommen?“).
 - **Training**: endlos zufällige Fragen aus allen Kategorien.
-- **Live-Raum „Squeeze“**: 2 bis 8 Spieler über einen 4-stelligen Code oder einen Einladungslink. Erst setzen alle geheim, dann werden alle Spannen aufgedeckt, und jeder darf seine nur noch verkleinern. Der engste Treffer pro Runde bekommt +250.
-- **Archiv**: Jedes vergangene Tagesrätsel lässt sich nachspielen (zählt nicht für Bestenliste und Serie).
-- **Vergleich mit allen**: Nach dem Tagesrätsel siehst du die Punkteverteilung aller Spielenden und pro Frage, wie viel Prozent getroffen haben. Der Server rechnet jede Punktzahl selbst nach.
-- **Kalibrierungs-Profil**: Trefferquote, durchschnittliche Breite, Werte pro Kategorie, ein Diagramm „Mut gegen Treffer“ und ein Spielertyp (Angsthase, Hochstapler, Scharfschütze, …).
+- **Live-Spiel „Squeeze“**: 2 bis 8 Leute. Erst setzen alle geheim, dann werden alle Spannen aufgedeckt, und jeder darf seine nur noch verkleinern. Der engste Treffer pro Runde bekommt +250.
+  - **Schnelles Spiel**: automatische Zuteilung zu anderen Wartenden, Start ab 2 Spielern nach 15 Sekunden.
+  - **Raum mit Freunden**: 4-Buchstaben-Code oder Einladungslink.
+- **Ligen**: Bestenliste für heute, diese Woche und diesen Monat.
+- **Freundesgruppen**: Gruppe gründen, Code oder Link teilen, eigene Wochenliga (Montag bis Sonntag) mit Wochensieger.
+- **Archiv**: jedes vergangene Tagesrätsel nachspielen.
+- **Profil**: Trefferquote, Breite, Kategorien, Diagramm „Mut gegen Treffer“, Spielertyp und 20 **Abzeichen**.
+- **Deutsch und Englisch**: Sprache wird automatisch erkannt und lässt sich oben umschalten. Alle Fragen sind übersetzt.
+- **Als App aufs Handy**: in Safari Teilen → „Zum Home-Bildschirm“.
 
-Die Fragendatenbank umfasst 265 Fragen in 6 Kategorien (Wann? Wie weit? Wie viele? Wie groß? Wie teuer? Wie lange?) und liegt in `public/questions.js`. Große Zahlen werden auf einer logarithmischen Skala geschätzt.
+Der Server rechnet jede eingereichte Punktzahl selbst nach.
 
 ## Lokal starten
 
@@ -22,28 +28,47 @@ npm install
 npm start
 ```
 
-Dann http://localhost:3000 öffnen. Für Mehrspieler im selben WLAN reicht die lokale IP-Adresse des Rechners (z. B. http://192.168.0.12:3000).
+Dann http://localhost:3000 öffnen.
+
+## Dauerhafte Bestenliste (wichtig für Render Free)
+
+Ohne Datenbank speichert der Server alles in `data/store.json`. Beim kostenlosen Render-Tarif geht diese Datei bei jedem Neustart und jedem Update verloren. Mit einer kostenlosen Postgres-Datenbank bleibt alles erhalten:
+
+1. Auf **neon.tech** mit GitHub anmelden und ein Projekt anlegen (Region Frankfurt).
+2. Im Projekt auf **Connect** tippen und die Verbindungsadresse kopieren (beginnt mit `postgresql://`).
+3. Bei **Render** den Web Service öffnen → **Environment** → **Add Environment Variable**:
+   - Key: `DATABASE_URL`
+   - Value: die kopierte Adresse
+4. Speichern. Render startet den Dienst neu.
+5. Prüfen: `https://<deine-seite>/api/health` zeigt `"store":"postgres"`.
+
+Die Tabellen legt der Server beim Start selbst an. Andere Postgres-Anbieter (Supabase, Render Postgres, eigener Server) funktionieren genauso.
+
+## Eigene Adresse (Domain)
+
+1. Domain bei einem Anbieter kaufen (z. B. INWX, Strato, IONOS, Namecheap).
+2. Bei Render: Web Service → **Settings** → **Custom Domains** → **Add Custom Domain**.
+3. Die DNS-Einträge, die Render anzeigt, beim Domain-Anbieter eintragen (meist ein `CNAME` für `www` auf die onrender-Adresse).
+4. Render richtet das HTTPS-Zertifikat automatisch ein.
 
 ## Online stellen
 
-Es ist ein einziger Node-Prozess ohne Datenbank. Die Bestenliste wird in `data/scores.json` gespeichert, den Ordner kann man mit `DATA_DIR` ändern.
+Ein einziger Node-Prozess. Render, Railway, Fly.io oder Docker:
 
-- **Render / Railway / Fly.io**: Repo verbinden, Startbefehl `npm start`, fertig. WebSockets laufen auf demselben Port. Wenn die Bestenliste Neustarts überleben soll, ein Volume nach `/app/data` mounten.
-- **Docker**: `docker build -t spanne . && docker run -p 3000:3000 -v spanne-data:/app/data spanne`
+```bash
+docker build -t spanne . && docker run -p 3000:3000 -e DATABASE_URL=... spanne
+```
 
-Ohne Server (z. B. wenn `public/index.html` als statische Seite gehostet wird) funktionieren Tagesrätsel, Training und Profil trotzdem; Live-Räume und Bestenliste blenden sich dann aus.
-
-## Als App aufs Handy
-
-In Safari auf Teilen und dann „Zum Home-Bildschirm“ tippen. Spanne hat ein eigenes App-Symbol und öffnet sich ohne Browserleiste. Geteilte Links zeigen in WhatsApp und iMessage ein Vorschaubild.
+Ohne Server (z. B. als statische Seite) laufen Tagesrätsel, Training und Profil trotzdem; Live-Spiel, Ligen und Gruppen blenden sich dann aus.
 
 ## Fragen hinzufügen
 
-In `public/questions.js` eine Zeile im Block `RAW2` (oder einem neuen Block) ergänzen. Neue Fragen bitte nicht in die Mitte von `RAW` einfügen, sonst verschieben sich die Tagesrätsel.
+Fragen stehen in `public/questions.js`, englische Texte in `public/questions_en.js` (nach Frage-ID), Fotos in `public/photos.js` mit den Bildern in `public/photos/`.
 
-```js
-Q('weit', 'Wie weit ist es von A nach B?', 1234, 10, 20000, 'log', 'km', 'Spannender Fakt dazu.'),
-Y('Wann geschah X?', 1969, 1900, 2026, 'Fakt.'),
-```
+- Neue Fragen immer **ans Ende** anhängen (neue Welle mit neuer `wave`-Nummer). Dann verschieben sich keine bestehenden Tagesrätsel.
+- `Q(kategorie, frage, antwort, min, max, 'lin'|'log', einheit, fakt, nachkommastellen)`; Jahresfragen mit `Y(frage, jahr, min, max, fakt)`.
+- Für Themen-Tage `theme: 'sport'` oder `theme: 'pop'` setzen.
 
-Die Parameter sind Kategorie, Frage, Antwort, Skala-Minimum, Skala-Maximum, `lin` oder `log`, Einheit, Fakt und optional die Nachkommastellen der Antwort. Die Skala sollte deutlich breiter sein als die Antwort, sonst ist die Frage zu leicht.
+## Bildnachweise
+
+Die Foto-Fragen nutzen Bilder aus dem Bundesarchiv über Wikimedia Commons (Lizenz CC BY-SA 3.0 DE). Urheber und Signatur stehen bei jedem Bild im Spiel und in `public/photos.js`.

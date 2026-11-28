@@ -7,6 +7,7 @@ export const CATS = {
   gross:  { label: 'Wie groß?',   color: '#7a3cff' },
   teuer:  { label: 'Wie teuer?',  color: '#d35400' },
   lange:  { label: 'Wie lange?',  color: '#0b7285' },
+  foto:   { label: 'Foto',        color: '#111111' },
 };
 export const CAT_ORDER = ['wann', 'weit', 'viele', 'gross', 'teuer', 'lange'];
 
@@ -307,7 +308,104 @@ const RAW2 = [
   Q('lange', 'Wie viele Jahre war Franklin D. Roosevelt Präsident der USA?', 12, 1, 1000, 'log', 'Jahre', 'Er ist der einzige US-Präsident mit mehr als zwei Amtszeiten, danach wurde das per Verfassung verboten.'),
 ];
 
-export const QUESTIONS = [...RAW.map(q => ({ ...q, wave: 1 })), ...RAW2.map(q => ({ ...q, wave: 2 }))].map((q, i) => ({ id: i + 1, ...q }));
+
+// Dritte Welle: Fragen für die Themen-Tage (Sport-Sonntag, Popkultur-Freitag).
+const S = (cat, q, a, min, max, scale, unit, fact, dec = 0) => ({ ...Q(cat, q, a, min, max, scale, unit, fact, dec), theme: 'sport' });
+const SY = (q, a, min, max, fact) => ({ ...Y(q, a, min, max, fact), theme: 'sport' });
+const P = (cat, q, a, min, max, scale, unit, fact, dec = 0) => ({ ...Q(cat, q, a, min, max, scale, unit, fact, dec), theme: 'pop' });
+const PY = (q, a, min, max, fact) => ({ ...Y(q, a, min, max, fact), theme: 'pop' });
+const RAW3 = [
+  // ---------- SPORT ----------
+  SY('Wann wurde Deutschland zum vierten Mal Fußball-Weltmeister?', 2014, 1950, 2026, 'Mario Götze schoss das Siegtor im Finale gegen Argentinien in der Verlängerung.'),
+  SY('Wann fand das „Sommermärchen“, die Fußball-WM in Deutschland, statt?', 2006, 1950, 2026, 'Deutschland wurde Dritter, Weltmeister wurde Italien.'),
+  SY('Wann gewann Boris Becker als bis heute jüngster Spieler Wimbledon?', 1985, 1950, 2026, 'Er war damals 17 Jahre alt und ungesetzt.'),
+  SY('Wann holte Michael Schumacher seinen ersten Formel-1-WM-Titel?', 1994, 1950, 2026, 'Er gewann ihn mit Benetton, erst danach wechselte er zu Ferrari.'),
+  SY('Wann fanden die Olympischen Sommerspiele in München statt?', 1972, 1900, 2026, 'Das Olympiastadion mit seinem Zeltdach gilt bis heute als Meisterwerk der Architektur.'),
+  SY('Wann gewann Steffi Graf den „Golden Slam“ aus allen vier Grand-Slam-Turnieren und Olympia-Gold?', 1988, 1950, 2026, 'Das hat im Einzel bis heute niemand sonst in einem Kalenderjahr geschafft.'),
+  SY('Wann wurde der FC Bayern München gegründet?', 1900, 1850, 2000, 'Elf Fußballer verließen dafür ihren alten Turnverein, der keinen Fußball wollte.'),
+  SY('Wann wurde der Europapokal der Landesmeister in „Champions League“ umbenannt?', 1992, 1950, 2026, 'Erster Sieger unter dem neuen Namen war Olympique Marseille.'),
+  SY('Wann wurde Deutschland zum ersten Mal Weltmeister im Frauenfußball?', 2003, 1970, 2026, 'Nia Künzer köpfte im Finale gegen Schweden das Golden Goal.'),
+  SY('Wann fand der erste Ironman-Triathlon auf Hawaii statt?', 1978, 1950, 2026, 'Damals gingen nur 15 Leute an den Start, 12 kamen ins Ziel.'),
+  S('viele', 'Wie oft wurde Brasilien Fußball-Weltmeister?', 5, 1, 100, 'log', 'Mal', 'Brasilien ist auch das einzige Land, das bei jeder WM dabei war.'),
+  S('viele', 'Wie viele Tore schoss Miroslav Klose insgesamt bei Weltmeisterschaften?', 16, 1, 1000, 'log', 'Tore', 'Das ist bis heute WM-Rekord.'),
+  S('viele', 'Wie viele Formel-1-WM-Titel gewann Michael Schumacher?', 7, 1, 100, 'log', 'Titel', 'Lewis Hamilton hat diesen Rekord später eingestellt.'),
+  S('viele', 'Wie viele Grand-Slam-Titel gewann Steffi Graf im Einzel?', 22, 1, 1000, 'log', 'Titel', 'Davon allein sieben in Wimbledon.'),
+  S('viele', 'Wie viele Bundesliga-Tore schoss Robert Lewandowski in der Saison 2020/21?', 41, 1, 1000, 'log', 'Tore', 'Damit brach er den 49 Jahre alten Rekord von Gerd Müller (40 Tore).'),
+  S('viele', 'Wie viele Löcher hat ein normaler Golfplatz?', 18, 1, 1000, 'log', '', 'Die Zahl 18 setzte sich durch, weil der Old Course in St Andrews so viele hatte.'),
+  S('viele', 'Wie viele Zuschauer passen ins Londoner Wembley-Stadion?', 90000, 1000, 10000000, 'log', '', 'Es ist das größte Stadion Großbritanniens.'),
+  S('viele', 'Wie viele Mannschaften spielen bei der Fußball-WM 2026?', 48, 1, 1000, 'log', 'Teams', 'Zuvor waren es seit 1998 immer 32 Mannschaften.'),
+  S('viele', 'Wie viele Olympia-Medaillen gewann Schwimmer Michael Phelps insgesamt?', 28, 1, 1000, 'log', 'Medaillen', 'Davon sind 23 aus Gold.'),
+  S('viele', 'Wie viele Spieltage hat eine Saison der Fußball-Bundesliga?', 34, 1, 1000, 'log', '', '18 Mannschaften spielen jeweils zweimal gegeneinander.'),
+  S('viele', 'Wie alt war Pelé bei seinem ersten WM-Titel 1958?', 17, 1, 100, 'log', 'Jahre', 'Er schoss im Finale gegen Schweden zwei Tore.'),
+  S('gross', 'Wie lang ist ein olympisches Schwimmbecken?', 50, 1, 1000, 'log', 'm', 'Es hat 10 Bahnen, geschwommen wird aber meist nur auf den mittleren acht.'),
+  S('gross', 'Wie hoch ist ein Fußballtor?', 244, 10, 10000, 'log', 'cm', 'Das sind genau 8 Fuß, die Breite beträgt 8 Yards, also 7,32 m.'),
+  S('gross', 'Wie schwer ist die Kugel beim Kugelstoßen der Männer?', 7.26, 0.1, 1000, 'log', 'kg', 'Das entspricht genau 16 englischen Pfund.', 2),
+  S('weit', 'Wie lang ist eine Runde auf der Nordschleife des Nürburgrings?', 20.8, 0.1, 1000, 'log', 'km', 'Jackie Stewart nannte die Strecke „die grüne Hölle“.', 1),
+  S('gross', 'Wie weit sprang Mike Powell 1991 beim Weitsprung-Weltrekord?', 8.95, 0.1, 100, 'log', 'm', 'Der Rekord hält schon seit über 30 Jahren.', 2),
+  S('gross', 'Wie hoch sprang Javier Sotomayor 1993 beim Hochsprung-Weltrekord?', 2.45, 0.1, 100, 'log', 'm', 'Er war damit deutlich höher, als er selbst groß war (1,93 m).', 2),
+  S('lange', 'Wie lange dauert eine Runde bei einem Profi-Boxkampf?', 3, 0.1, 1000, 'log', 'Minuten', 'Dazwischen gibt es jeweils eine Minute Pause.'),
+  S('teuer', 'Wie viel bezahlte Paris Saint-Germain 2018 für Kylian Mbappé an Monaco?', 180, 1, 100000, 'log', 'Mio. €', 'Er war damals erst 19 Jahre alt und gerade Weltmeister geworden.'),
+  S('teuer', 'Wie hoch war 2025 das Preisgeld für den Wimbledon-Sieg im Einzel?', 3, 0.01, 1000, 'log', 'Mio. £', 'Der erste Wimbledon-Sieger 1877 bekam einen Silberpokal im Wert von 25 Guineen.'),
+  S('gross', 'Wie viel wiegt ein Tischtennisball?', 2.7, 0.01, 1000, 'log', 'g', 'Sein Durchmesser beträgt 40 mm.', 1),
+  S('lange', 'Wie lange dauert ein Eishockeyspiel (reine Spielzeit)?', 60, 1, 10000, 'log', 'Minuten', 'Gespielt werden drei Drittel zu je 20 Minuten.'),
+  S('gross', 'Wie hoch hängt das Netz beim Volleyball der Männer?', 243, 10, 10000, 'log', 'cm', 'Bei den Frauen sind es 224 cm.'),
+  S('weit', 'Wie lang ist die Schwimmstrecke beim Ironman?', 3.86, 0.01, 1000, 'log', 'km', 'Danach folgen 180 km Radfahren und ein Marathon.', 2),
+  S('viele', 'Wie viele Spielerinnen und Spieler stehen beim Volleyball pro Team auf dem Feld?', 6, 1, 100, 'log', '', 'Nach jedem Aufschlagwechsel rotieren alle eine Position weiter.'),
+
+  // ---------- POPKULTUR ----------
+  PY('Wann erschien „Super Mario Bros.“ für das NES?', 1985, 1960, 2026, 'Das Spiel verkaufte sich über 40 Millionen Mal.'),
+  PY('Wann erschienen in Japan die ersten Pokémon-Spiele „Rot“ und „Grün“?', 1996, 1970, 2026, 'In Europa kamen sie erst 1999 als „Rot“ und „Blau“ heraus.'),
+  PY('Wann erschien Michael Jacksons Album „Thriller“?', 1982, 1950, 2026, 'Es gilt als das meistverkaufte Album aller Zeiten.'),
+  PY('Wann lief die erste Folge der Serie „Die Simpsons“?', 1989, 1950, 2026, 'Vorher gab es die Figuren schon als kurze Clips in der „Tracey Ullman Show“.'),
+  PY('Wann gewann ABBA mit „Waterloo“ den Eurovision Song Contest?', 1974, 1950, 2026, 'Ausgerechnet im englischen Brighton sangen sie über Napoleons Niederlage.'),
+  PY('Wann gewann Lena mit „Satellite“ den Eurovision Song Contest?', 2010, 1950, 2026, 'Es war der zweite deutsche ESC-Sieg nach 28 Jahren.'),
+  PY('Wann gewann Nicole mit „Ein bisschen Frieden“ den Eurovision Song Contest?', 1982, 1950, 2026, 'Es war der erste ESC-Sieg für Deutschland.'),
+  PY('Wann wurde Netflix gegründet?', 1997, 1970, 2026, 'Anfangs verschickte Netflix DVDs per Post.'),
+  PY('Wann ging Spotify an den Start?', 2008, 1980, 2026, 'Spotify wurde in Schweden gegründet.'),
+  PY('Wann kam der erste „Harry Potter“-Film ins Kino?', 2001, 1980, 2026, 'Daniel Radcliffe war bei den Dreharbeiten elf Jahre alt.'),
+  PY('Wann kam „Der König der Löwen“ als Zeichentrickfilm ins Kino?', 1994, 1960, 2026, 'Die Musik schrieben Elton John und Hans Zimmer.'),
+  PY('Wann veröffentlichte Queen „Bohemian Rhapsody“?', 1975, 1950, 2026, 'Die Plattenfirma hielt den fast sechsminütigen Song für zu lang fürs Radio.'),
+  PY('Wann erschien die erste Asterix-Geschichte?', 1959, 1900, 2026, 'Sie erschien in der französischen Comic-Zeitschrift „Pilote“.'),
+  PY('Wann lief die erste Sendung von „Wetten, dass..?“?', 1981, 1950, 2026, 'Erfinder und erster Moderator war Frank Elstner.'),
+  PY('Wann kam der erste „Fluch der Karibik“-Film ins Kino?', 2003, 1980, 2026, 'Der Film basiert auf einer Fahrgeschäft-Attraktion in Disneyland.'),
+  PY('Wann wurde der LEGO-Stein mit Röhren auf der Unterseite patentiert?', 1958, 1900, 2026, 'Steine von damals passen bis heute auf neue Steine.'),
+  PY('Wann erfand Alexei Paschitnow das Spiel Tetris?', 1984, 1950, 2026, 'Er programmierte es in Moskau auf einem sowjetischen Computer.'),
+  PY('Wann erschien der Battle-Royale-Modus von „Fortnite“?', 2017, 1990, 2026, 'Er war kostenlos und wurde innerhalb weniger Monate ein Welterfolg.'),
+  PY('Wann kam die PlayStation 2 in Japan auf den Markt?', 2000, 1980, 2026, 'Sie ist die meistverkaufte Spielkonsole aller Zeiten.'),
+  P('viele', 'Wie viele Oscars gewann „Der Herr der Ringe: Die Rückkehr des Königs“?', 11, 1, 100, 'log', 'Oscars', 'Er gewann in jeder Kategorie, in der er nominiert war.'),
+  P('viele', 'Wie viele Folgen hat die Serie „Friends“?', 236, 1, 10000, 'log', 'Folgen', 'Verteilt auf zehn Staffeln von 1994 bis 2004.'),
+  P('viele', 'Wie viele Staffeln hat „Game of Thrones“?', 8, 1, 100, 'log', 'Staffeln', 'Die letzte Staffel hatte nur sechs Folgen.'),
+  P('viele', 'Wie viele Pokémon gab es in der ersten Generation?', 151, 1, 10000, 'log', '', 'Nummer 151 ist Mew, das heimlich ins fertige Spiel programmiert wurde.'),
+  P('viele', 'Wie viele Songs sind auf Michael Jacksons Album „Thriller“?', 9, 1, 100, 'log', 'Songs', 'Sieben davon wurden als Single veröffentlicht.'),
+  P('viele', 'Wie viele Nummer-1-Hits hatten die Beatles in den US-Charts?', 20, 1, 1000, 'log', '', 'Das ist bis heute Rekord für eine Band.'),
+  P('viele', 'Wie viele Noppen hat ein klassischer 2×4-LEGO-Stein?', 8, 1, 100, 'log', '', 'Sechs solche Steine lassen sich auf über 915 Millionen Arten kombinieren.'),
+  P('viele', 'Wie viele PlayStation-2-Konsolen wurden insgesamt verkauft?', 160, 1, 10000, 'log', 'Mio.', 'Produziert wurde sie bis 2013, also fast 13 Jahre lang.'),
+  P('viele', 'Wie alt war Mozart, als er sein erstes Stück komponierte?', 5, 1, 100, 'log', 'Jahre', 'Es ist ein kurzes Andante für Klavier.'),
+  P('teuer', 'Wie hoch war das Budget des Films „Avatar“ von 2009?', 237, 1, 100000, 'log', 'Mio. $', 'Regisseur James Cameron hatte die Idee schon in den 1990ern, die Technik war aber noch nicht so weit.'),
+  P('teuer', 'Wie viel spielte „Avatar“ weltweit an den Kinokassen ein?', 2.92, 0.01, 1000, 'log', 'Mrd. $', 'Er ist der erfolgreichste Film aller Zeiten.', 2),
+  P('teuer', 'Wie hoch war das Budget von „Titanic“ (1997)?', 200, 1, 100000, 'log', 'Mio. $', 'Damit war er damals der teuerste Film, der je gedreht wurde.'),
+  P('lange', 'Wie lang ist „Bohemian Rhapsody“ von Queen?', 355, 10, 10000, 'log', 'Sekunden', 'Also 5 Minuten und 55 Sekunden.'),
+  P('lange', 'Wie lang ist der Film „Avengers: Endgame“?', 181, 10, 10000, 'log', 'Minuten', 'Er war 2019 der erfolgreichste Film des Jahres.'),
+  P('lange', 'Wie lang ist „Hey Jude“ von den Beatles?', 431, 10, 10000, 'log', 'Sekunden', 'Allein das „Na-na-na“ am Ende dauert etwa vier Minuten.'),
+];
+
+// Bestehende Fragen den Themen-Tagen zuordnen
+const THEME_TAGS = {
+  sport: ['erste Fußball-Weltmeisterschaft', 'Olympischen Spiele der Neuzeit', 'Wie lang ist ein Marathon', 'Fußballfeld laut FIFA', 'Signal Iduna', 'offizieller Fußball', 'Usain Bolt', 'Basketball in der NBA', 'längste Tennismatch', 'Neymars Wechsel', 'zum ersten Mal Fußball-Weltmeister', 'Spieltag der Fußball-Bundesliga', 'Rugby-Union', 'Tischtennisplatte', 'Basketballkorb', 'Wayde van Niekerk', 'Handballspiel', 'Shohei Ohtani', 'Jude Bellingham'],
+  pop: ['„Star Wars“', 'Harry-Potter-Roman', 'Video auf YouTube', 'Vollversion von Minecraft', 'Album der Beatles', 'Sendung mit der Maus', 'Rock am Ring', 'Gameboy', '„Titanic“ von 1997', 'Nintendo Switch 2', 'erste PlayStation', '„Der Herr der Ringe', '„Tatort“', 'Monopoly', 'Super Bowl'],
+};
+const tag = q => { for (const [t, keys] of Object.entries(THEME_TAGS)) if (!q.theme && keys.some(k => q.q.includes(k))) return { ...q, theme: t }; return q; };
+
+let PHOTOS = [], PHOTO_START = '2099-01-01';
+try { const m = await import('./photos.js'); PHOTOS = m.PHOTOS || []; PHOTO_START = m.PHOTO_START || PHOTO_START; } catch { PHOTOS = []; }
+export const HAS_PHOTOS = () => PHOTOS.length > 0;
+
+export const QUESTIONS = [
+  ...RAW.map(q => ({ ...q, wave: 1 })),
+  ...RAW2.map(q => ({ ...q, wave: 2 })),
+  ...RAW3.map(q => ({ ...q, wave: 3 })),
+  ...PHOTOS.map(q => ({ ...q, wave: q.wave || 3 })),
+].map((q, i) => ({ id: i + 1, ...tag(q) }));
 
 // ---------- Hilfsfunktionen (Client & Server) ----------
 export function hashStr(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -317,15 +415,52 @@ export function shuffle(arr, rand) { const a = arr.slice(); for (let i = a.lengt
 export const LAUNCH = '2026-11-28';
 export function dayIndex(dateStr) { return Math.round((Date.parse(dateStr + 'T00:00:00Z') - Date.parse(LAUNCH + 'T00:00:00Z')) / 864e5); }
 
-// Tagesrätsel: 5 Fragen aus 5 von 6 Kategorien, ohne Wiederholung, bis eine Kategorie durch ist.
-export function dailyQuestions(dateStr) {
+// ---------------- Tagesrätsel ----------------
+// Tag 0 (#1) nutzt den ursprünglichen Plan. Ab #2: sonntags Sport, freitags Popkultur,
+// sonst 4 Kategorien im Wechsel plus eine Foto-Frage in der Mitte. Jeder Topf wird der Reihe nach aufgebraucht.
+function legacyDaily(dateStr) {
   const d = dayIndex(dateStr);
   const skip = CAT_ORDER[((d % 6) + 6) % 6];
   return CAT_ORDER.filter(c => c !== skip).map(c => {
-    // Reihenfolge je Welle fest gemischt und hintereinandergehängt: neue Fragen verschieben keine alten Tage
     const pool = [1, 2].flatMap(w => shuffle(QUESTIONS.filter(q => q.cat === c && q.wave === w), rng(hashStr((w === 1 ? 'spanne-' : 'spanne-w' + w + '-') + c))));
     return pool[((d % pool.length) + pool.length) % pool.length];
   });
+}
+export const THEMES = { 0: 'sport', 5: 'pop' };
+export const THEME_LABEL = { sport: 'Sport-Sonntag', pop: 'Popkultur-Freitag' };
+const addDaysStr = (s, n) => { const d = new Date(Date.parse(s + 'T12:00:00Z') + n * 864e5); return d.toISOString().slice(0, 10); };
+const weekday = s => new Date(s + 'T12:00:00Z').getUTCDay();
+let POOLS = null;
+function pools() {
+  if (POOLS) return POOLS;
+  const legacy = new Set(legacyDaily(LAUNCH).map(q => q.id));
+  const waves = [...new Set(QUESTIONS.map(q => q.wave))].sort((a, b) => a - b);
+  const mk = (key, f) => waves.flatMap(w => shuffle(QUESTIONS.filter(q => q.wave === w && f(q) && !legacy.has(q.id)), rng(hashStr('pool-' + key + '-w' + w))));
+  POOLS = {};
+  for (const c of CAT_ORDER) POOLS['cat:' + c] = mk(c, q => q.cat === c && !q.theme && !q.img);
+  POOLS['theme:sport'] = mk('sport', q => q.theme === 'sport' && !q.img);
+  POOLS['theme:pop'] = mk('pop', q => q.theme === 'pop' && !q.img);
+  POOLS.photo = mk('photo', q => !!q.img);
+  return POOLS;
+}
+export function dailyPlan(dateStr) {
+  const d = dayIndex(dateStr);
+  if (d <= 0) return { kind: 'legacy' };
+  const theme = THEMES[weekday(dateStr)];
+  if (theme) return { kind: 'theme', theme, keys: Array(5).fill('theme:' + theme) };
+  const photo = pools().photo.length > 0 && dateStr >= PHOTO_START;
+  const n = photo ? 4 : 5;
+  const pick = new Set(Array.from({ length: n }, (_, i) => CAT_ORDER[(i + d) % 6]));
+  const keys = CAT_ORDER.filter(c => pick.has(c)).map(c => 'cat:' + c);
+  if (photo) keys.splice(2, 0, 'photo');
+  return { kind: 'mix', keys };
+}
+export function dailyQuestions(dateStr) {
+  const d = dayIndex(dateStr);
+  if (d <= 0) return legacyDaily(dateStr);
+  const P = pools(), used = {};
+  for (let k = 1; k < d; k++) for (const key of dailyPlan(addDaysStr(LAUNCH, k)).keys) used[key] = (used[key] || 0) + 1;
+  return dailyPlan(dateStr).keys.map(key => { const pool = P[key], i = used[key] = (used[key] || 0) + 1; return pool[(i - 1) % pool.length]; });
 }
 
 // Skalen: Position 0..1 <-> Wert

@@ -1,4 +1,5 @@
-import { QUESTIONS, CATS, CAT_ORDER, dailyQuestions, dayIndex, toPos, fromPos, roundVal, scoreRange, potential } from './questions.js';
+import { QUESTIONS, CATS, CAT_ORDER, HAS_PHOTOS, dailyQuestions, dailyPlan, dayIndex, toPos, fromPos, roundVal, scoreRange, potential } from './questions.js';
+import { t, LANG, LOCALE, setLang, unitText, catText, applyStatic } from './i18n.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -8,41 +9,49 @@ const store = {
   set(k, v) { try { localStorage.setItem('spanne.' + k, JSON.stringify(v)); } catch {} },
 };
 const pad = n => String(n).padStart(2, '0');
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => ymd(new Date());
 const JOKER_MISS = -300;
+const ALL_CATS = HAS_PHOTOS() ? [...CAT_ORDER, 'foto'] : CAT_ORDER;
+
+// Englische Fragentexte (werden nur bei Bedarf geladen)
+let EN = {};
+const qText = q => (LANG === 'en' && EN[q.id]?.q) || q.q;
+const qFact = q => (LANG === 'en' && EN[q.id]?.f) || q.fact;
 
 // ---------------- Formatierung ----------------
+const nf = (v, dec) => Number(v).toLocaleString(LOCALE(), { maximumFractionDigits: dec, minimumFractionDigits: 0 });
 function countUp(el, to, { prefix = '', ms = 700 } = {}) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const fmt = v => (prefix && v > 0 ? prefix : '') + Number(Math.round(v)).toLocaleString('de-DE');
+  const fmt = v => (prefix && v > 0 ? prefix : '') + nf(Math.round(v), 0);
   if (reduce || !to) { el.textContent = fmt(to); return; }
   const t0 = performance.now();
-  const step = t => { const k = Math.min(1, (t - t0) / ms), e = 1 - (1 - k) ** 3; el.textContent = fmt(to * e); if (k < 1) requestAnimationFrame(step); };
+  const step = tm => { const k = Math.min(1, (tm - t0) / ms), e = 1 - (1 - k) ** 3; el.textContent = fmt(to * e); if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
-const nf = (v, dec) => Number(v).toLocaleString('de-DE', { maximumFractionDigits: dec, minimumFractionDigits: 0 });
 function fmtVal(q, v) {
-  if (q.unit === 'year') { v = Math.round(v); return v < 0 ? `${-v} v. Chr.` : String(v); }
+  if (q.unit === 'year') { v = Math.round(v); return v < 0 ? `${-v} ${t('bc')}` : String(v); }
   const mag = Math.floor(Math.log10(Math.abs(v) || 1));
   return nf(v, Math.max(0, Math.min(6, Math.max(2 - mag, 0))));
 }
 const fmtAns = q => q.unit === 'year' ? fmtVal(q, q.a) : nf(q.a, q.dec);
-const unitOf = q => q.unit === 'year' ? '' : q.unit;
+const unitOf = q => q.unit === 'year' ? '' : unitText(q.unit);
 const withUnit = (q, s) => unitOf(q) ? `${s} ${unitOf(q)}` : s;
 function compact(v) {
-  if (v >= 1e9) return nf(v / 1e9, 1) + ' Mrd';
-  if (v >= 1e6) return nf(v / 1e6, 1) + ' Mio';
-  if (v >= 1e4) return nf(v / 1e3, 0) + ' Tsd';
+  if (v >= 1e9) return nf(v / 1e9, 1) + ' ' + t('B');
+  if (v >= 1e6) return nf(v / 1e6, 1) + ' ' + t('M');
+  if (v >= 1e4) return nf(v / 1e3, 0) + ' ' + t('k');
   return nf(v, 3);
 }
 function stepVal(q, v, dir) {
   if (q.scale === 'lin') return v + dir;
-  let mag = Math.floor(Math.log10(v) + 1e-9);
+  const mag = Math.floor(Math.log10(v) + 1e-9);
   let step = Math.pow(10, mag - 2);
   if (dir < 0 && Math.abs(v - Math.pow(10, mag)) < step / 2) step /= 10;
   step = Math.max(step, Math.pow(10, -q.dec));
   return roundVal(q, v + dir * step);
 }
+const fmtDate = (d, opts) => new Date(d + 'T12:00:00').toLocaleDateString(LOCALE(), opts);
 
 // ---------------- Maßband ----------------
 class Tape {
@@ -50,8 +59,8 @@ class Tape {
     this.host = host; this.onChange = onChange || (() => {}); this.onCommit = onCommit || (() => {});
     host.innerHTML = `<div class="tape"><div class="others"></div><div class="track"><svg aria-hidden="true"></svg>
       <div class="forbid fl"></div><div class="forbid fr"></div><div class="shade l"></div><div class="shade r"></div><div class="win"></div>
-      <div class="jaw" data-k="lo" role="slider" tabindex="0" aria-label="Untere Grenze"></div>
-      <div class="jaw" data-k="hi" role="slider" tabindex="0" aria-label="Obere Grenze"></div>
+      <div class="jaw" data-k="lo" role="slider" tabindex="0" aria-label="${esc(t('tape.lo'))}"></div>
+      <div class="jaw" data-k="hi" role="slider" tabindex="0" aria-label="${esc(t('tape.hi'))}"></div>
       <div class="needle" hidden><span></span></div></div></div>`;
     this.el = host.firstElementChild; this.track = this.el.querySelector('.track'); this.svg = this.track.querySelector('svg');
     this.jaws = { lo: this.el.querySelector('[data-k=lo]'), hi: this.el.querySelector('[data-k=hi]') };
@@ -74,10 +83,10 @@ class Tape {
   setLocked(b) { this.locked = b; this.el.classList.toggle('locked', b); this.drag = null; }
   setOthers(list) { this.others = list; this.renderOthers(); this.render(); }
   showAnswer(a) {
-    const n = this.track.querySelector('.needle');
-    n.style.left = (toPos(this.q, a) * 100) + '%'; n.querySelector('span').textContent = fmtVal(this.q, a);
+    const n = this.track.querySelector('.needle'), p = toPos(this.q, a);
+    n.style.left = (p * 100) + '%'; n.querySelector('span').textContent = fmtVal(this.q, a);
     n.hidden = false; n.classList.remove('drop'); void n.offsetWidth; n.classList.add('drop');
-    const p = toPos(this.q, a); n.querySelector('span').style.transform = `translateX(${p < .08 ? '-10%' : p > .92 ? '-90%' : '-50%'})`;
+    n.querySelector('span').style.transform = `translateX(${p < .08 ? '-10%' : p > .92 ? '-90%' : '-50%'})`;
   }
   clampVal(v) {
     const q = this.q; let lo = q.min, hi = q.max;
@@ -118,7 +127,7 @@ class Tape {
   }
   nudge(k, dir) {
     if (this.locked || !this.q) return;
-    let v = this.clampVal(stepVal(this.q, this[k], dir));
+    const v = this.clampVal(stepVal(this.q, this[k], dir));
     if (k === 'lo') this.lo = Math.min(v, this.hi); else this.hi = Math.max(v, this.lo);
     this.render(); this.onChange(this.lo, this.hi); this.onCommit(this.lo, this.hi);
   }
@@ -135,21 +144,19 @@ class Tape {
     this.jaws.lo.style.left = pl + '%'; this.jaws.hi.style.left = ph + '%';
     this.jaws.lo.setAttribute('aria-valuetext', withUnit(q, fmtVal(q, this.lo)));
     this.jaws.hi.setAttribute('aria-valuetext', withUnit(q, fmtVal(q, this.hi)));
-    const t = this.track;
-    t.querySelector('.win').style.cssText = `left:${pl}%;width:${ph - pl}%`;
-    t.querySelector('.shade.l').style.width = pl + '%';
-    t.querySelector('.shade.r').style.width = (100 - ph) + '%';
-    const fl = t.querySelector('.fl'), fr = t.querySelector('.fr');
+    const tr = this.track;
+    tr.querySelector('.win').style.cssText = `left:${pl}%;width:${ph - pl}%`;
+    tr.querySelector('.shade.l').style.width = pl + '%';
+    tr.querySelector('.shade.r').style.width = (100 - ph) + '%';
+    const fl = tr.querySelector('.fl'), fr = tr.querySelector('.fr');
     if (this.bounds) {
       const b0 = toPos(q, this.bounds[0]) * 100, b1 = toPos(q, this.bounds[1]) * 100;
       fl.style.cssText = `left:0;width:${b0}%`; fr.style.cssText = `left:${b1}%;right:0`;
     } else { fl.style.cssText = 'width:0'; fr.style.cssText = 'width:0'; }
   }
   renderOthers() {
-    const box = this.el.querySelector('.others');
-    const rows = this.others.length;
-    const top = rows ? 22 + rows * 22 + 34 : 34;
-    this.el.style.setProperty('--top', top + 'px');
+    const box = this.el.querySelector('.others'), rows = this.others.length;
+    this.el.style.setProperty('--top', (rows ? 22 + rows * 22 + 34 : 34) + 'px');
     box.innerHTML = this.others.map((o, i) => {
       if (o.lo == null) return '';
       const a = toPos(this.q, o.lo) * 100, b = toPos(this.q, o.hi) * 100;
@@ -168,18 +175,15 @@ class Tape {
       const step = steps.find(s => span / s <= maxLabels) || 10000;
       const minor = step >= 5 && step % 5 === 0 ? step / 5 : step / 2;
       if (W / (span / minor) >= 5) for (let v = Math.ceil(q.min / minor) * minor; v <= q.max; v += minor) tick(toPos(q, v), 14, 1);
-      for (let v = Math.ceil(q.min / step) * step; v <= q.max; v += step) { tick(toPos(q, v), 28, 2); label(toPos(q, v), v < 0 ? `${-v} v.` : String(v)); }
+      for (let v = Math.ceil(q.min / step) * step; v <= q.max; v += step) { tick(toPos(q, v), 28, 2); label(toPos(q, v), v < 0 ? `${-v} ${t('bcShort')}` : String(v)); }
     } else {
       const k0 = Math.floor(Math.log10(q.min)), k1 = Math.ceil(Math.log10(q.max));
-      const decPx = W / (Math.log10(q.max) - Math.log10(q.min));
-      const every = decPx < 46 ? 2 : 1;
-      for (let k = k0; k <= k1; k++) {
-        for (let m = 1; m < 10; m++) {
-          const v = m * Math.pow(10, k); if (v < q.min * 0.999 || v > q.max * 1.001) continue;
-          const p = toPos(q, v);
-          if (m === 1) { tick(p, 28, 2); if ((k - k0) % every === 0) label(p, compact(v)); }
-          else if (decPx > 50) { tick(p, m === 5 ? 20 : 12, 1); if (decPx > 190 && (m === 2 || m === 5)) label(p, compact(v)); }
-        }
+      const decPx = W / (Math.log10(q.max) - Math.log10(q.min)), every = decPx < 46 ? 2 : 1;
+      for (let k = k0; k <= k1; k++) for (let m = 1; m < 10; m++) {
+        const v = m * Math.pow(10, k); if (v < q.min * 0.999 || v > q.max * 1.001) continue;
+        const p = toPos(q, v);
+        if (m === 1) { tick(p, 28, 2); if ((k - k0) % every === 0) label(p, compact(v)); }
+        else if (decPx > 50) { tick(p, m === 5 ? 20 : 12, 1); if (decPx > 190 && (m === 2 || m === 5)) label(p, compact(v)); }
       }
     }
     this.svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -189,87 +193,155 @@ class Tape {
 
 // Ablesung mit Feinjustierung unter dem Maßband
 function readout(host, tape) {
-  host.innerHTML = `<div class="rv"><button class="nud" data-n="lo,-1" aria-label="Untere Grenze kleiner">−</button><span class="val lo"></span><button class="nud" data-n="lo,1" aria-label="Untere Grenze größer">+</button></div>
+  host.innerHTML = `<div class="rv"><button class="nud" data-n="lo,-1" aria-label="${esc(t('read.loLess'))}">−</button><span class="val lo"></span><button class="nud" data-n="lo,1" aria-label="${esc(t('read.loMore'))}">+</button></div>
     <div class="mid"><div class="pot"></div><div class="unit"></div></div>
-    <div class="rv right"><button class="nud" data-n="hi,-1" aria-label="Obere Grenze kleiner">−</button><span class="val hi"></span><button class="nud" data-n="hi,1" aria-label="Obere Grenze größer">+</button></div>`;
+    <div class="rv right"><button class="nud" data-n="hi,-1" aria-label="${esc(t('read.hiLess'))}">−</button><span class="val hi"></span><button class="nud" data-n="hi,1" aria-label="${esc(t('read.hiMore'))}">+</button></div>`;
   let hold = null;
   host.querySelectorAll('.nud').forEach(b => {
     const [k, d] = b.dataset.n.split(',');
     const fire = () => tape.nudge(k, Number(d));
-    b.addEventListener('pointerdown', e => { e.preventDefault(); fire(); let n = 0; hold = setInterval(() => { fire(); if (++n > 12) { fire(); fire(); } }, 110); });
+    b.addEventListener('pointerdown', e => { e.preventDefault(); fire(); let n = 0; clearInterval(hold); hold = setInterval(() => { fire(); if (++n > 12) { fire(); fire(); } }, 110); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => clearInterval(hold)));
     b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fire(); } });
   });
   return (q, lo, hi, mult = 1, note = '') => {
     host.querySelector('.lo').textContent = fmtVal(q, lo);
     host.querySelector('.hi').textContent = fmtVal(q, hi);
-    host.querySelector('.pot').textContent = `bei Treffer +${nf(potential(q, lo, hi) * mult, 0)}`;
-    host.querySelector('.unit').textContent = note || (unitOf(q) ? `in ${unitOf(q)}` : 'Jahr') + (q.scale === 'log' ? ' · logarithmisch' : '');
+    host.querySelector('.pot').textContent = t('read.potential', { n: nf(potential(q, lo, hi) * mult, 0) });
+    host.querySelector('.unit').textContent = note || (unitOf(q) ? t('read.in', { u: unitOf(q) }) : t('read.year')) + (q.scale === 'log' ? t('read.log') : '');
   };
 }
-const catChip = (el, q) => { el.textContent = CATS[q.cat].label; el.style.background = CATS[q.cat].color; };
+const catChip = (el, q) => { el.textContent = catText(q.cat, CATS[q.cat].label); el.style.background = CATS[q.cat].color; };
+// Foto-Fragen: Bild zeigen; die Beschreibung (die das Jahr verraten könnte) erst nach der Auflösung
+function setPhoto(fig, q) {
+  fig.hidden = !q.img;
+  if (!q.img) return;
+  const img = fig.querySelector('img');
+  if (img.getAttribute('src') !== q.img) { img.src = q.img; img.alt = t('photo.alt'); }
+  fig.querySelector('figcaption').textContent = t('photo.credit', { c: q.credit || '' });
+}
 
-// ---------------- Profil ----------------
+// ---------------- Spielerdaten ----------------
 function pid() { let p = store.get('pid'); if (!p) { p = (crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36)); store.set('pid', p); } return p; }
-function addRound(r) { const a = store.get('rounds', []); a.push(r); store.set('rounds', a.slice(-2000)); }
+function addRound(r) { const a = store.get('rounds', []); a.push(r); store.set('rounds', a.slice(-3000)); }
+const getName = () => store.get('name', '');
+function setName(n) { n = String(n || '').trim().slice(0, 16); if (n) { store.set('name', n); syncScore(); } return n; }
+// Ein fertiges heutiges Tagesrätsel einreichen, sobald Server und Name da sind (nur einmal pro Tag)
+async function syncScore() {
+  const d = today(), ds = store.get('daily.' + d);
+  if (!API || !getName() || !(ds?.answers.length >= 5) || store.get('sent.' + d)) return null;
+  try { const b = await api('api/score', { date: d, pid: pid(), name: getName(), grid: gridOf(ds.answers), answers: ds.answers.map(a => ({ id: a.id, lo: a.lo, hi: a.hi, joker: !!a.joker })) }); store.set('sent.' + d, true); return b; } catch { return null; }
+}
+const sumPts = ans => ans.reduce((s, a) => s + a.pts, 0);
+
+// ---------------- Abzeichen ----------------
+const BADGES = ['first', 'streak3', 'streak7', 'streak30', 'thin', 'perfect', 's3000', 's4000', 'joker3', 'jokerMiss', 'allcats', ...(HAS_PHOTOS() ? ['photo5'] : []), 'r100', 'r500', 'mpwin', 'mp5', 'group', 'archive3', 'night', 'calib'];
+const BADGE_ICON = { first: '1', streak3: '3', streak7: '7', streak30: '30', thin: '│', perfect: '5/5', s3000: '3k', s4000: '4k', joker3: 'J', jokerMiss: '!', allcats: '6', photo5: '◉', r100: '100', r500: '500', mpwin: '★', mp5: '5×', group: '◎', archive3: 'A', night: '☾', calib: '≈' };
+function checkBadges() {
+  const R = store.get('rounds', []), days = store.get('days', {}), got = store.get('badges', {}), st = streak();
+  const n = R.length, hr = n ? R.filter(r => r.h).length / n : 0;
+  const hitCats = new Set(R.filter(r => r.h).map(r => r.c));
+  const dvals = Object.values(days);
+  const cond = {
+    first: dvals.length >= 1, streak3: st >= 3, streak7: st >= 7, streak30: st >= 30,
+    thin: R.some(r => r.h && r.w < 0.02), perfect: dvals.some(d => d.hits === 5), s3000: dvals.some(d => d.s >= 3000), s4000: dvals.some(d => d.s >= 4000),
+    joker3: store.get('jokerHits', 0) >= 3, jokerMiss: store.get('jokerMisses', 0) >= 1,
+    allcats: CAT_ORDER.every(c => hitCats.has(c)), photo5: R.filter(r => r.c === 'foto' && r.h).length >= 5,
+    r100: n >= 100, r500: n >= 500, mpwin: store.get('mpWins', 0) >= 1, mp5: store.get('mpGames', 0) >= 5,
+    group: store.get('groups', []).length >= 1, archive3: store.get('archDone', []).length >= 3,
+    night: store.get('nightOwl', false), calib: n >= 50 && hr >= 0.65 && hr <= 0.8,
+  };
+  const fresh = BADGES.filter(b => cond[b] && !got[b]);
+  if (!fresh.length) return;
+  for (const b of fresh) got[b] = Date.now();
+  store.set('badges', got);
+  fresh.forEach((b, i) => setTimeout(() => toast(`${t('b.unlocked')}: ${t(`b.${b}.t`)}`), i * 2600));
+}
+let toastT;
+function toast(msg) {
+  const el = $('#toast'); el.textContent = msg; el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
+  clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 2400);
+}
+const bump = (k, by = 1) => store.set(k, store.get(k, 0) + by);
 
 // ---------------- Ansichten ----------------
 let current = 'home';
+const MPV = ['lobby', 'mpgame', 'mpfinal'];
 function show(v) {
-  if (current !== v && ['lobby', 'mpgame', 'mpfinal'].includes(current) && !['lobby', 'mpgame', 'mpfinal', 'mp'].includes(v)) mpLeave();
+  if (current !== v && MPV.includes(current) && !MPV.includes(v) && v !== 'mp') mpLeave();
+  if (current === 'group' && v !== 'group' && location.hash.startsWith('#gruppe-')) history.replaceState(null, '', location.pathname);
   current = v;
   $$('.view').forEach(s => s.hidden = s.id !== 'v-' + v);
-  $$('.navbtn').forEach(b => b.classList.toggle('on', b.dataset.go === v));
+  $$('.navbtn[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === v));
   if (v === 'home') renderHome();
   if (v === 'profile') renderProfile();
   if (v === 'archive') renderArchive();
   if (v === 'mp') renderMpEntry();
+  if (v === 'leagues') renderLeagues();
   window.scrollTo({ top: 0 });
 }
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) show(g.dataset.go); });
 $('#go-home').onclick = () => show('home');
+$('#lang-btn').onclick = () => setLang(LANG === 'en' ? 'de' : 'en');
 
-// ---------------- Server-Erkennung ----------------
-let API = false;
+// ---------------- Server ----------------
+let API = false, HEALTH = null;
 async function checkServer() {
   if (!/^https?:$/.test(location.protocol)) return false;
   try {
-    const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 2500);
-    const r = await fetch('api/health', { cache: 'no-store', signal: ac.signal }); clearTimeout(t);
-    return r.ok && (await r.json()).ok === true;
+    const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 2500);
+    const r = await fetch('api/health', { cache: 'no-store', signal: ac.signal }); clearTimeout(tm);
+    HEALTH = r.ok ? await r.json() : null;
+    return HEALTH?.ok === true;
   } catch { return false; }
 }
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || 'http'), { code: j.error, status: r.status });
+  return j;
+}
+const waitingText = n => n > 1 ? t('mp.waiting', { n }) : n === 1 ? t('mp.waiting1') : t('mp.waiting0');
 
 // ---------------- Start ----------------
 let demoTape;
 function renderHome() {
   const d = today(), no = dayIndex(d) + 1;
   $('#daily-no').textContent = '#' + no;
-  $('#daily-date').textContent = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
-  const ds = store.get('daily.' + d);
-  const done = ds && ds.answers.length >= 5;
-  $('#daily-title').textContent = done ? `${nf(ds.answers.reduce((s, a) => s + a.pts, 0), 0)} Punkte` : ds?.answers.length ? `Weiter bei Frage ${ds.answers.length + 1}` : '5 Fragen, ein Joker';
-  $('#daily-sub').textContent = done ? `${gridOf(ds.answers)} · Morgen gibt es ein neues Rätsel.` : 'Jeden Tag die gleichen Fragen für alle. Dauert etwa drei Minuten.';
-  $('#daily-btn').textContent = done ? 'Ergebnis ansehen' : ds?.answers.length ? 'Weiterspielen' : 'Jetzt spielen';
+  $('#daily-date').textContent = new Date().toLocaleDateString(LOCALE(), { weekday: 'long', day: 'numeric', month: 'long' });
+  const ds = store.get('daily.' + d), done = ds && ds.answers.length >= 5;
+  $('#daily-title').textContent = done ? t('daily.points', { n: nf(sumPts(ds.answers), 0) }) : ds?.answers.length ? t('daily.continue', { n: ds.answers.length + 1 }) : t('daily.fresh');
+  $('#daily-sub').textContent = done ? t('daily.subDone', { grid: gridOf(ds.answers) }) : t('daily.sub');
+  $('#daily-btn').textContent = done ? t('daily.result') : ds?.answers.length ? t('daily.resume') : t('daily.play');
+  const plan = dailyPlan(d);
+  $('#daily-theme').textContent = plan.kind === 'theme' ? t('daily.theme.' + plan.theme) : plan.keys?.includes('photo') ? t('daily.photo') : '';
+  $('#daily-theme').hidden = !$('#daily-theme').textContent;
   $('#archive-btn').hidden = dayIndex(d) < 1;
-  const st = streak(); $('#streak').textContent = st > 1 ? `${st} Tage in Folge` : '';
+  const st = streak(); $('#streak').textContent = st > 1 ? t('daily.streak', { n: st }) : '';
   if (!demoTape) {
     demoTape = new Tape($('#demo'));
     const q = QUESTIONS.find(x => x.q.includes('Eiffelturm eröffnet'));
     demoTape.setQuestion(q, 1880, 1895); demoTape.setLocked(true);
     const sc = (lo, hi) => scoreRange(q, lo, hi).pts;
-    demoTape.setOthers([{ lo: 1850, hi: 1950, color: '#0057b8', name: `Mia: sehr vorsichtig, +${sc(1850, 1950)}` }, { lo: 1900, hi: 1910, color: '#e4002b', name: 'Tom: zu mutig, daneben' }]);
+    demoTape.setOthers([{ lo: 1850, hi: 1950, color: '#0057b8', name: t('home.demoMia', { pts: sc(1850, 1950) }) }, { lo: 1900, hi: 1910, color: '#e4002b', name: t('home.demoTom') }]);
     setTimeout(() => demoTape.showAnswer(q.a), 400);
     const cap = document.createElement('p'); cap.className = 'muted small';
-    cap.textContent = `Beispiel: „Wann wurde der Eiffelturm eröffnet?“ Deine Spanne 1880–1895 trifft 1889 und bringt +${sc(1880, 1895)} Punkte.`;
+    cap.textContent = t('home.demoCap', { q: qText(q), pts: sc(1880, 1895) });
     $('#demo').append(cap);
   }
+  $('#home-waiting').textContent = API && HEALTH ? waitingText(HEALTH.waiting || 0) : '';
+  $('#home-quick').hidden = !API;
+  const groups = store.get('groups', []);
+  $('#home-groups').hidden = !API || !groups.length;
+  $('#home-groups-list').innerHTML = groups.map(g => `<li><a href="#gruppe-${esc(g.code)}" data-group="${esc(g.code)}">${esc(g.name)}</a><span class="muted">${esc(g.code)}</span></li>`).join('');
   if (API) loadBoard(d, $('#home-board-list'), $('#home-board'), 5);
 }
 $('#daily-btn').onclick = () => startDaily();
 $('#archive-btn').onclick = () => show('archive');
 $('#train-btn').onclick = () => startTraining();
 $('#end-train').onclick = () => startTraining();
+$('#home-quick').onclick = () => { if (getName()) mpConnect({ t: 'quick', name: getName(), pid: pid() }); else { show('mp'); $('#mp-err').textContent = t('mp.needName'); $('#mp-name').focus(); } };
+document.addEventListener('click', e => { const a = e.target.closest('[data-group]'); if (a) { e.preventDefault(); openGroup(a.dataset.group); } });
 
 // ---------------- Solo-Spiel ----------------
 const solo = { mode: null, qs: [], idx: 0, score: 0, q: null, joker: false, recent: [], trainHist: [] };
@@ -281,23 +353,20 @@ function startDaily(d = today()) {
   solo.mode = 'daily'; solo.date = d; solo.qs = dailyQuestions(d);
   solo.ds = store.get('daily.' + d) || { answers: [], joker: false };
   if (solo.ds.answers.length >= 5) return showEnd();
-  solo.idx = solo.ds.answers.length; solo.score = solo.ds.answers.reduce((s, a) => s + a.pts, 0);
+  solo.idx = solo.ds.answers.length; solo.score = sumPts(solo.ds.answers);
   show('play'); loadQ();
 }
-function startTraining() {
-  solo.mode = 'train'; solo.score = 0; solo.trainHist = []; solo.idx = 0;
-  show('play'); loadQ();
-}
+function startTraining() { solo.mode = 'train'; solo.score = 0; solo.trainHist = []; solo.idx = 0; show('play'); loadQ(); }
 function nextTrainQ() {
   const pool = QUESTIONS.filter(q => !solo.recent.includes(q.id));
   const q = pool[Math.floor(Math.random() * pool.length)];
-  solo.recent = [...solo.recent, q.id].slice(-60);
+  solo.recent = [...solo.recent, q.id].slice(-120);
   return q;
 }
 function loadQ() {
   const q = solo.q = solo.mode === 'daily' ? solo.qs[solo.idx] : nextTrainQ();
   solo.joker = false;
-  catChip($('#play-cat'), q); $('#play-q').textContent = q.q;
+  catChip($('#play-cat'), q); $('#play-q').textContent = qText(q); setPhoto($('#play-photo'), q);
   playTape.setQuestion(q); updReadout();
   $('#play-score').textContent = nf(solo.score, 0);
   const jb = $('#joker-btn');
@@ -309,43 +378,46 @@ function loadQ() {
 }
 function renderDots() {
   const box = $('#dots');
-  if (solo.mode === 'daily') {
-    box.innerHTML = solo.qs.map((_, i) => { const a = solo.ds.answers[i]; return `<i class="${a ? (a.hit ? 'hit' : 'miss') : i === solo.idx ? 'now' : ''}" title="Frage ${i + 1}"></i>`; }).join('');
-  } else {
-    box.innerHTML = solo.trainHist.slice(-8).map(h => `<i class="${h ? 'hit' : 'miss'}"></i>`).join('') + '<i class="now"></i>';
-  }
+  if (solo.mode === 'daily') box.innerHTML = solo.qs.map((_, i) => { const a = solo.ds.answers[i]; return `<i class="${a ? (a.hit ? 'hit' : 'miss') : i === solo.idx ? 'now' : ''}" title="${esc(t('play.question', { n: i + 1 }))}"></i>`; }).join('');
+  else box.innerHTML = solo.trainHist.slice(-8).map(h => `<i class="${h ? 'hit' : 'miss'}"></i>`).join('') + '<i class="now"></i>';
 }
 $('#joker-btn').onclick = () => { solo.joker = !solo.joker; $('#joker-btn').setAttribute('aria-pressed', String(solo.joker)); updReadout(); };
 $('#lock-btn').onclick = () => lockSolo();
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && current === 'play' && !e.target.closest('button,input')) { if (!$('#play-result').hidden) $('#next-btn').click(); else lockSolo(); } });
 
 function lockSolo() {
+  if (!$('#play-result').hidden) return;
   const q = solo.q, lo = playTape.lo, hi = playTape.hi;
   const r = scoreRange(q, lo, hi);
   let pts = r.pts;
-  if (solo.joker) pts = r.hit ? r.pts * 2 : JOKER_MISS;
+  if (solo.joker) { pts = r.hit ? r.pts * 2 : JOKER_MISS; bump(r.hit ? 'jokerHits' : 'jokerMisses'); }
   solo.score += pts;
+  const h = new Date().getHours(); if (h < 4) store.set('nightOwl', true);
   addRound({ c: q.cat, h: r.hit ? 1 : 0, w: +r.w.toFixed(4), p: r.pts, m: solo.mode === 'daily' ? 'd' : 't', t: Date.now() });
   if (solo.mode === 'daily') {
     solo.ds.answers.push({ id: q.id, lo, hi, hit: r.hit, pts, joker: solo.joker, w: r.w });
     if (solo.joker) solo.ds.joker = true;
     store.set('daily.' + solo.date, solo.ds);
-    if (solo.ds.answers.length >= 5 && solo.date === today()) { const days = store.get('days', {}); days[solo.date] = { s: solo.score, g: gridOf(solo.ds.answers) }; store.set('days', days); }
+    if (solo.ds.answers.length >= 5) {
+      if (solo.date === today()) { const days = store.get('days', {}); days[solo.date] = { s: solo.score, g: gridOf(solo.ds.answers), hits: solo.ds.answers.filter(a => a.hit).length }; store.set('days', days); }
+      else { const ad = store.get('archDone', []); if (!ad.includes(solo.date)) store.set('archDone', [...ad, solo.date]); }
+    }
   } else solo.trainHist.push(r.hit);
   playTape.setLocked(true); playTape.showAnswer(q.a);
   $$('#play-readout .nud').forEach(b => b.disabled = true);
   $('#play-controls').hidden = true;
   const res = $('#play-result'); res.hidden = false; res.className = 'result ' + (r.hit ? 'hit' : 'miss');
-  const width = r.w < 0.03 ? 'Hauchdünn!' : r.w < 0.1 ? 'Mutig!' : r.w < 0.25 ? 'Solide.' : 'Sehr vorsichtig.';
-  $('#res-verdict').textContent = r.hit ? `Treffer. ${width}` : (solo.joker ? 'Daneben, und der Joker ist weg.' : 'Daneben.');
+  const width = r.w < 0.03 ? t('res.thin') : r.w < 0.1 ? t('res.brave') : r.w < 0.25 ? t('res.solid') : t('res.careful');
+  $('#res-verdict').textContent = r.hit ? t('res.hit', { w: width }) : (solo.joker ? t('res.jokerMiss') : t('res.miss'));
   countUp($('#res-pts'), pts, { prefix: '+' });
-  $('#res-ans').textContent = `Richtig: ${withUnit(q, fmtAns(q))} · Deine Spanne: ${fmtVal(q, lo)} bis ${withUnit(q, fmtVal(q, hi))}`;
-  $('#res-fact').textContent = q.fact;
+  $('#res-ans').textContent = t('res.answer', { a: withUnit(q, fmtAns(q)), lo: fmtVal(q, lo), hi: withUnit(q, fmtVal(q, hi)) });
+  $('#res-fact').textContent = qFact(q);
   $('#play-score').textContent = nf(solo.score, 0);
   const last = solo.mode === 'daily' && solo.ds.answers.length >= 5;
-  $('#next-btn').textContent = last ? 'Zum Ergebnis' : 'Nächste Frage';
+  $('#next-btn').textContent = last ? t('play.toResult') : t('play.next');
   renderDots();
   $('#next-btn').focus({ preventScroll: true });
+  checkBadges();
 }
 $('#next-btn').onclick = () => {
   if (solo.mode === 'daily') { if (solo.ds.answers.length >= 5) return showEnd(); solo.idx++; }
@@ -357,118 +429,192 @@ function gridOf(ans) { return ans.map(a => a.hit ? (a.w < 0.12 ? '🟩' : '🟨'
 function streak() {
   const days = store.get('days', {}); let n = 0; const d = new Date();
   if (!days[today()]) d.setDate(d.getDate() - 1);
-  for (;;) { const k = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; if (!days[k]) break; n++; d.setDate(d.getDate() - 1); }
+  while (days[ymd(d)]) { n++; d.setDate(d.getDate() - 1); }
   return n;
 }
 let cdTimer;
 function showEnd() {
   const d = solo.date || today(), ds = store.get('daily.' + d);
-  const total = ds.answers.reduce((s, a) => s + a.pts, 0), no = dayIndex(d) + 1, isToday = d === today();
+  const total = sumPts(ds.answers), no = dayIndex(d) + 1, isToday = d === today();
   show('end');
-  $('#end-no').textContent = '#' + no + (isToday ? '' : ' · Archiv');
+  $('#end-no').textContent = '#' + no + (isToday ? '' : t('end.archive'));
   countUp($('#end-score'), total, { ms: 900 });
   $('#next-line').hidden = !isToday;
   $('#end-grid').textContent = gridOf(ds.answers);
   const hits = ds.answers.filter(a => a.hit).length;
-  $('#end-verdict').textContent = total >= 3500 ? 'Messerscharf. Das schafft kaum jemand.' : total >= 2500 ? 'Stark kalibriert.' : total >= 1500 ? `${hits} von 5 getroffen. Ordentlich.` : hits >= 4 ? 'Viel getroffen, aber zu vorsichtig. Trau dich enger.' : 'Heute war das Maßband gegen dich. Morgen neues Glück.';
+  $('#end-verdict').textContent = total >= 3500 ? t('end.v1') : total >= 2500 ? t('end.v2') : total >= 1500 ? t('end.v3', { n: hits }) : hits >= 4 ? t('end.v4') : t('end.v5');
   $('#end-recap').innerHTML = ds.answers.map((a, i) => {
-    const q = QUESTIONS.find(x => x.id === a.id); const l = toPos(q, a.lo) * 100, h = toPos(q, a.hi) * 100, t = toPos(q, q.a) * 100;
-    return `<li><span class="rq">${esc(q.q)}</span><span class="rp" style="color:var(${a.hit ? '--green' : '--red'})">${a.pts > 0 ? '+' : ''}${nf(a.pts, 0)}${a.joker ? ' · Joker' : ''}</span>
-      <div class="mini"><i style="left:${l}%;width:max(3px,${h - l}%)"></i><u style="left:${t}%"></u></div>
-      <span class="rd">Richtig: ${esc(withUnit(q, fmtAns(q)))} · Du: ${esc(fmtVal(q, a.lo))} bis ${esc(withUnit(q, fmtVal(q, a.hi)))}<span class="qh" data-i="${i}"></span></span></li>`;
+    const q = QUESTIONS.find(x => x.id === a.id); const l = toPos(q, a.lo) * 100, h = toPos(q, a.hi) * 100, tp = toPos(q, q.a) * 100;
+    return `<li><span class="rq">${esc(qText(q))}</span><span class="rp" style="color:var(${a.hit ? '--green' : '--red'})">${a.pts > 0 ? '+' : ''}${nf(a.pts, 0)}${a.joker ? ' · ' + esc(t('play.joker')) : ''}</span>
+      <div class="mini"><i style="left:${l}%;width:max(3px,${h - l}%)"></i><u style="left:${tp}%"></u></div>
+      <span class="rd">${esc(t('end.you', { a: withUnit(q, fmtAns(q)), lo: fmtVal(q, a.lo), hi: withUnit(q, fmtVal(q, a.hi)) }))}<span class="qh" data-i="${i}"></span></span></li>`;
   }).join('');
   const url = /^https?:$/.test(location.protocol) ? '\n' + location.origin + location.pathname : '';
-  solo.share = `SPANNE #${no} · ${nf(total, 0)} Punkte\n${gridOf(ds.answers)}${url}`;
+  solo.share = `${t('share.text', { no, s: nf(total, 0) })}\n${gridOf(ds.answers)}${url}`;
   $('#share-fallback').hidden = true; $('#share-msg').textContent = '';
   clearInterval(cdTimer);
   const tick = () => { const n = new Date(), m = new Date(n); m.setHours(24, 0, 0, 0); const s = Math.max(0, Math.floor((m - n) / 1000)); $('#countdown').textContent = `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; if (current !== 'end') clearInterval(cdTimer); };
   tick(); cdTimer = setInterval(tick, 1000);
   $('#end-board').hidden = !API || !isToday;
   if (API && isToday) {
-    $('#name-input').value = store.get('name', '');
+    $('#name-input').value = getName();
     $('#end-hist').innerHTML = ''; $('#rankline').textContent = '';
-    if (store.get('name')) submitScore(d, total, gridOf(ds.answers)); else loadBoard(d, $('#end-board-list'), null, 20);
+    if (getName()) submitScore(d); else loadBoard(d, $('#end-board-list'), null, 20);
   }
+  checkBadges();
 }
 $('#share-btn').onclick = async () => {
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
     try { await navigator.share({ text: solo.share }); return; } catch (e) { if (e?.name === 'AbortError') return; }
   }
-  try { await navigator.clipboard.writeText(solo.share); $('#share-msg').textContent = 'Kopiert. Jetzt in den Gruppenchat damit.'; }
-  catch { const t = $('#share-fallback'); t.hidden = false; t.value = solo.share; t.select(); $('#share-msg').textContent = 'Kopieren ging nicht automatisch. Markiere den Text und kopiere ihn.'; }
+  try { await navigator.clipboard.writeText(solo.share); $('#share-msg').textContent = t('end.copied'); }
+  catch { const ta = $('#share-fallback'); ta.hidden = false; ta.value = solo.share; ta.select(); $('#share-msg').textContent = t('end.copyFail'); }
 };
-$('#name-form').addEventListener('submit', e => {
-  e.preventDefault();
-  const n = $('#name-input').value.trim().slice(0, 16); if (!n) return;
-  store.set('name', n);
-  const d = solo.date || today(), ds = store.get('daily.' + d);
-  submitScore(d, ds.answers.reduce((s, a) => s + a.pts, 0), gridOf(ds.answers));
-});
-async function submitScore(date, score, grid) {
+$('#name-form').addEventListener('submit', e => { e.preventDefault(); if (setName($('#name-input').value)) submitScore(solo.date || today()); });
+async function submitScore(date) {
+  const ds = store.get('daily.' + date); if (!ds) return;
   try {
-    const r = await fetch('api/score', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ date, pid: pid(), name: store.get('name', 'Anonym'), score, grid, answers: (store.get('daily.' + date)?.answers || []).map(a => ({ id: a.id, lo: a.lo, hi: a.hi, joker: !!a.joker })) }) });
-    if (r.ok) renderBoard(await r.json(), $('#end-board-list'), score);
+    const b = await api('api/score', { date, pid: pid(), name: getName() || 'Anonym', grid: gridOf(ds.answers), answers: ds.answers.map(a => ({ id: a.id, lo: a.lo, hi: a.hi, joker: !!a.joker })) });
+    store.set('sent.' + date, true);
+    renderBoard(b, $('#end-board-list'), sumPts(ds.answers));
   } catch {}
 }
 async function loadBoard(date, list, wrap, n) {
   try {
-    const r = await fetch('api/leaderboard?date=' + date, { cache: 'no-store' }); if (!r.ok) return;
-    const b = await r.json();
+    const b = await api(`api/leaderboard?date=${date}&pid=${encodeURIComponent(pid())}`);
     if (wrap) wrap.hidden = !b.count;
     const ds = store.get('daily.' + date);
-    renderBoard(b, list, ds?.answers.length >= 5 ? ds.answers.reduce((s, a) => s + a.pts, 0) : null, n);
+    renderBoard(b, list, ds?.answers.length >= 5 ? sumPts(ds.answers) : null, n);
   } catch {}
 }
 function renderBoard(b, list, mine, n = 20) {
-  const name = store.get('name', '');
-  list.innerHTML = b.top.slice(0, n).map(e => `<li class="${e.name === name && e.score === mine ? 'me' : ''}"><span>${esc(e.name)}</span><span class="g">${esc(e.grid)}</span><span class="s">${nf(e.score, 0)}</span></li>`).join('') || '<li><span class="muted">Noch niemand. Sei die erste Person.</span></li>';
+  list.innerHTML = b.top.slice(0, n).map(e => `<li class="${e.me ? 'me' : ''}"><span>${esc(e.name)}</span><span class="g">${esc(e.grid || '')}</span><span class="s">${nf(e.score, 0)}</span></li>`).join('') || `<li><span class="muted">${esc(t('board.empty'))}</span></li>`;
   if (list.id === 'end-board-list' && mine != null && b.all?.length) {
     const rank = 1 + b.all.filter(s => s > mine).length;
     const better = Math.round(100 * b.all.filter(s => s < mine).length / Math.max(1, b.all.length - 1));
-    $('#rankline').textContent = b.all.length > 1 ? `Platz ${rank} von ${b.all.length}.` + (better > 0 ? ` Du bist besser als ${better} % der Spielenden.` : '') : 'Du bist die erste Person heute.';
+    $('#rankline').textContent = b.all.length > 1 ? t('end.rank', { r: rank, n: b.all.length }) + (better > 0 ? t('end.better', { p: better }) : '') : t('end.first');
     renderHist(b.all, mine);
-    if (b.qn >= 3) $$('#end-recap .qh').forEach(el => { const v = b.qhit?.[el.dataset.i]; if (v != null) el.textContent = ` · ${nf(v * 100, 0)} % aller Spielenden haben getroffen`; });
+    if (b.qn >= 3) $$('#end-recap .qh').forEach(el => { const v = b.qhit?.[el.dataset.i]; if (v != null) el.textContent = t('end.qhit', { p: nf(v * 100, 0) }); });
   }
 }
-
-// Verteilung aller Tagesergebnisse
 function renderHist(all, mine) {
   const edges = [-Infinity, 0, 500, 1000, 1500, 2000, 2500, 3000, 3500, Infinity];
-  const labels = ['< 0', '0', '500', '1.000', '1.500', '2.000', '2.500', '3.000', '3.500+'];
+  const labels = ['< 0', '0', nf(500, 0), nf(1000, 0), nf(1500, 0), nf(2000, 0), nf(2500, 0), nf(3000, 0), nf(3500, 0) + '+'];
   const bins = labels.map((_, i) => all.filter(s => s >= edges[i] && s < edges[i + 1]).length);
   const max = Math.max(1, ...bins), my = edges.findIndex((e, i) => mine >= e && mine < edges[i + 1]);
-  $('#end-hist').innerHTML = all.length < 2 ? '' : `<p class="muted small">So haben heute alle gespielt</p><div class="hist">${bins.map((n, i) =>
+  $('#end-hist').innerHTML = all.length < 2 ? '' : `<p class="muted small">${esc(t('end.hist'))}</p><div class="hist">${bins.map((n, i) =>
     `<div class="hb${i === my ? ' me' : ''}"><span class="hn">${n || ''}</span><i style="height:${Math.max(n ? 6 : 2, n / max * 100)}%"></i><span class="hl">${labels[i]}</span></div>`).join('')}</div>`;
 }
 
 // ---------------- Archiv ----------------
 function renderArchive() {
-  const n = dayIndex(today());
-  const days = [];
-  for (let k = 1; k <= n; k++) { const d = new Date(); d.setDate(d.getDate() - k); days.push(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`); }
+  const n = dayIndex(today()), days = [];
+  for (let k = 1; k <= n; k++) { const d = new Date(); d.setDate(d.getDate() - k); days.push(ymd(d)); }
   $('#archive-list').innerHTML = days.length ? days.map(d => {
     const ds = store.get('daily.' + d), done = ds?.answers.length >= 5;
-    const label = new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
-    return `<li><button class="arch${done ? ' done' : ''}" data-d="${d}"><b>#${dayIndex(d) + 1}</b><span>${label}</span><em>${done ? nf(ds.answers.reduce((s, a) => s + a.pts, 0), 0) + ' Pkt' : ds?.answers.length ? 'angefangen' : 'offen'}</em></button></li>`;
-  }).join('') : '<li class="muted">Noch keine früheren Rätsel. Ab morgen findest du hier jedes vergangene Tagesrätsel.</li>';
+    return `<li><button class="arch${done ? ' done' : ''}" data-d="${d}"><b>#${dayIndex(d) + 1}</b><span>${esc(fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' }))}</span><em>${done ? esc(t('arch.pts', { n: nf(sumPts(ds.answers), 0) })) : ds?.answers.length ? esc(t('arch.started')) : esc(t('arch.open'))}</em></button></li>`;
+  }).join('') : `<li class="muted">${esc(t('arch.none'))}</li>`;
 }
 $('#archive-list').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) startDaily(b.dataset.d); });
 
-// ---------------- Profil ----------------
-const TYPES = {
-  none: { t: 'Noch unvermessen', d: 'Spiel mindestens 8 Runden, dann zeigt dir Spanne, wie gut du deine eigene Unsicherheit einschätzt.', w: [0.35, 0.65], hit: true },
-  scared: { t: 'Der Angsthase', d: 'Du triffst fast immer, aber deine Spannen sind so breit, dass du viele Punkte verschenkst. Trau dich enger.', w: [0.15, 0.85], hit: true },
-  bluff: { t: 'Der Hochstapler', d: 'Du spielst, als wüsstest du alles, und liegst dadurch oft daneben. Ein bisschen mehr Demut bringt mehr Punkte.', w: [0.44, 0.5], hit: false },
-  sniper: { t: 'Der Scharfschütze', d: 'Eng und trotzdem meistens drin. Du kennst die Grenzen deines Wissens erstaunlich gut.', w: [0.42, 0.54], hit: true },
-  oracle: { t: 'Das Orakel', d: 'Fast immer getroffen, und das mit engen Spannen. Entweder weißt du viel, oder du hast die Antworten auswendig gelernt.', w: [0.46, 0.52], hit: true },
-  surveyor: { t: 'Die Vermesserin', d: 'Ausgewogen zwischen Mut und Vorsicht. Wenn du etwas enger setzt, wo du dir sicher bist, wird mehr daraus.', w: [0.32, 0.62], hit: true },
+// ---------------- Ligen ----------------
+let lgPeriod = 'today';
+function renderLeagues() {
+  $('#lg-offline').hidden = API; $('#lg-online').hidden = !API;
+  if (!API) return;
+  $('#lg-name').value = getName();
+  $$('#lg-tabs button').forEach(b => b.classList.toggle('on', b.dataset.p === lgPeriod));
+  loadRanking();
+  const groups = store.get('groups', []);
+  $('#lg-groups').innerHTML = groups.length ? groups.map(g => `<li><a href="#gruppe-${esc(g.code)}" data-group="${esc(g.code)}">${esc(g.name)}</a><span class="muted">${esc(g.code)}</span></li>`).join('') : `<li class="muted">${esc(t('lg.noGroups'))}</li>`;
+}
+$$('#lg-tabs button').forEach(b => b.onclick = () => { lgPeriod = b.dataset.p; renderLeagues(); });
+async function loadRanking() {
+  const d = today(), list = $('#lg-list'), me = $('#lg-me'), per = $('#lg-period');
+  list.innerHTML = ''; me.textContent = ''; per.textContent = '';
+  try {
+    if (lgPeriod === 'today') {
+      const b = await api(`api/leaderboard?date=${d}&pid=${encodeURIComponent(pid())}`);
+      per.textContent = fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' });
+      renderBoard(b, list, null, 50);
+      const mine = b.top.findIndex(e => e.me);
+      me.textContent = mine >= 0 ? t('lg.you', { r: mine + 1, t: nf(b.top[mine].score, 0) }) : t('lg.notYet');
+    } else {
+      const b = await api(`api/ranking?period=${lgPeriod}&date=${d}&pid=${encodeURIComponent(pid())}`);
+      per.textContent = t('lg.period', { from: fmtDate(b.from, { day: 'numeric', month: 'short' }), to: fmtDate(b.to, { day: 'numeric', month: 'short' }) });
+      list.innerHTML = b.top.map(e => `<li class="${e.me ? 'me' : ''}"><span>${esc(e.name)}</span><span class="g">${esc(e.days === 1 ? t('lg.day1') : t('lg.days', { n: e.days }))}</span><span class="s">${nf(e.total, 0)}</span></li>`).join('') || `<li><span class="muted">${esc(t('board.empty'))}</span></li>`;
+      me.textContent = b.me ? t('lg.you', { r: b.me.rank, t: nf(b.me.total, 0) }) : t('lg.notYet');
+    }
+  } catch { list.innerHTML = `<li><span class="muted">${esc(t('lg.error'))}</span></li>`; }
+}
+function needName(input, errEl) { const n = setName(input.value); if (!n) { errEl.textContent = t('lg.needName'); input.focus(); } return n; }
+function rememberGroup(code, name) { const gs = store.get('groups', []).filter(g => g.code !== code); gs.unshift({ code, name }); store.set('groups', gs.slice(0, 20)); checkBadges(); }
+$('#lg-create-form').addEventListener('submit', async e => {
+  e.preventDefault(); $('#lg-err').textContent = '';
+  const n = needName($('#lg-name'), $('#lg-err')); if (!n) return;
+  const gname = $('#lg-gname').value.trim(); if (!gname) { $('#lg-gname').focus(); return; }
+  try { const r = await api('api/group', { action: 'create', name: gname, pid: pid(), pname: n }); rememberGroup(r.code, gname); $('#lg-gname').value = ''; openGroup(r.code); }
+  catch { $('#lg-err').textContent = t('lg.error'); }
+});
+$('#lg-join-form').addEventListener('submit', async e => {
+  e.preventDefault(); $('#lg-err').textContent = '';
+  const n = needName($('#lg-name'), $('#lg-err')); if (!n) return;
+  const code = $('#lg-code').value.trim().toUpperCase(); if (code.length !== 6) { $('#lg-code').focus(); return; }
+  await joinGroup(code, n, $('#lg-err'));
+});
+async function joinGroup(code, n, errEl) {
+  try { await api('api/group', { action: 'join', code, pid: pid(), pname: n }); await syncScore(); const v = await api(`api/group?code=${code}&date=${today()}&pid=${encodeURIComponent(pid())}`); rememberGroup(code, v.name); openGroup(code); }
+  catch (e) { errEl.textContent = e.code === 'group' ? t('lg.notFound') : e.code === 'full' ? t('lg.full') : t('lg.error'); }
+}
+
+// ---------------- Gruppe ----------------
+let grCode = null, grLeaveArm = false;
+async function openGroup(code) {
+  grCode = code; show('group');
+  history.replaceState(null, '', '#gruppe-' + code);
+  $('#gr-code').textContent = code; $('#gr-name').textContent = ''; $('#gr-table').innerHTML = ''; $('#gr-err').textContent = ''; $('#gr-invite-msg').textContent = '';
+  $('#gr-name-in').value = getName();
+  try {
+    const v = await api(`api/group?code=${code}&date=${today()}&pid=${encodeURIComponent(pid())}`);
+    $('#gr-name').textContent = v.name;
+    if (v.isMember) rememberGroup(code, v.name);
+    $('#gr-join').hidden = v.isMember;
+    const ds = store.get('daily.' + today());
+    $('#gr-today').hidden = !v.isMember || ds?.answers.length >= 5;
+    $('#gr-period').textContent = t('lg.period', { from: fmtDate(v.from, { day: 'numeric', month: 'short' }), to: fmtDate(v.to, { day: 'numeric', month: 'short' }) });
+    const wd = t('wd'), ti = v.days.indexOf(today());
+    $('#gr-table').innerHTML = `<thead><tr><th>${esc(t('gr.member'))}</th>${wd.map((w, i) => `<th class="${i === ti ? 'now' : ''}">${w}</th>`).join('')}<th>${esc(t('gr.total'))}</th></tr></thead><tbody>${
+      v.members.map((m, r) => `<tr class="${m.me ? 'me' : ''}"><td><b class="rk">${r + 1}</b> ${esc(m.name)}</td>${m.days.map((s, i) => `<td class="${i === ti ? 'now' : ''}">${s == null ? '<span class="muted">–</span>' : nf(s, 0)}</td>`).join('')}<td class="tot">${nf(m.total, 0)}</td></tr>`).join('')}</tbody>`;
+    $('#gr-last').textContent = v.lastWinner ? t('gr.lastWinner', { n: v.lastWinner.name, t: nf(v.lastWinner.total, 0) }) : '';
+    $('#gr-leave').hidden = !v.isMember;
+  } catch (e) {
+    $('#gr-name').textContent = e.code === 'group' ? t('lg.notFound') : t('lg.error');
+    $('#gr-join').hidden = true; $('#gr-today').hidden = true; $('#gr-leave').hidden = true;
+    if (e.code === 'group') store.set('groups', store.get('groups', []).filter(g => g.code !== code));
+  }
+}
+$('#gr-join-btn').onclick = () => { const n = needName($('#gr-name-in'), $('#gr-err')); if (n) joinGroup(grCode, n, $('#gr-err')); };
+$('#gr-play').onclick = () => startDaily();
+$('#gr-invite').onclick = async () => {
+  const link = `${location.origin}${location.pathname}#gruppe-${grCode}`;
+  try { await navigator.clipboard.writeText(link); $('#gr-invite-msg').textContent = t('gr.copied'); } catch { $('#gr-invite-msg').textContent = link; }
 };
-function typeIcon(t) {
-  const [a, b] = t.w; const W = 84;
-  return `<svg viewBox="0 0 ${W} ${W}" aria-hidden="true"><rect x="2" y="30" width="80" height="26" rx="4" fill="#111"/><rect x="5" y="33" width="74" height="20" rx="2" fill="#ffd400"/>
+$('#gr-leave').onclick = async () => {
+  if (!grLeaveArm) { grLeaveArm = true; $('#gr-leave').textContent = t('gr.leaveConfirm'); setTimeout(() => { grLeaveArm = false; $('#gr-leave').textContent = t('gr.leave'); }, 4000); return; }
+  grLeaveArm = false; $('#gr-leave').textContent = t('gr.leave');
+  try { await api('api/group', { action: 'leave', code: grCode, pid: pid() }); } catch {}
+  store.set('groups', store.get('groups', []).filter(g => g.code !== grCode));
+  show('leagues');
+};
+
+// ---------------- Profil ----------------
+const TYPES = { none: { w: [0.35, 0.65], hit: true }, scared: { w: [0.15, 0.85], hit: true }, bluff: { w: [0.44, 0.5], hit: false }, sniper: { w: [0.42, 0.54], hit: true }, oracle: { w: [0.46, 0.52], hit: true }, surveyor: { w: [0.32, 0.62], hit: true } };
+function typeIcon(T) {
+  const [a, b] = T.w;
+  return `<svg viewBox="0 0 84 84" aria-hidden="true"><rect x="2" y="30" width="80" height="26" rx="4" fill="#111"/><rect x="5" y="33" width="74" height="20" rx="2" fill="#ffd400"/>
     ${[...Array(9)].map((_, i) => `<line x1="${10 + i * 8}" x2="${10 + i * 8}" y1="33" y2="${i % 2 ? 40 : 45}" stroke="#111" stroke-width="1.5"/>`).join('')}
     <rect x="${5 + a * 74}" y="22" width="5" height="40" rx="2" fill="#111"/><rect x="${5 + b * 74 - 5}" y="22" width="5" height="40" rx="2" fill="#111"/>
-    <line x1="${5 + (t.hit ? (a + b) / 2 : b + 0.22) * 74}" x2="${5 + (t.hit ? (a + b) / 2 : b + 0.22) * 74}" y1="14" y2="66" stroke="#e4002b" stroke-width="4"/></svg>`;
+    <line x1="${5 + (T.hit ? (a + b) / 2 : b + 0.22) * 74}" x2="${5 + (T.hit ? (a + b) / 2 : b + 0.22) * 74}" y1="14" y2="66" stroke="#e4002b" stroke-width="4"/></svg>`;
 }
 function renderProfile() {
   const R = store.get('rounds', []), days = store.get('days', {});
@@ -476,19 +622,20 @@ function renderProfile() {
   const aw = n ? R.reduce((s, r) => s + r.w, 0) / n : 0, ap = n ? R.reduce((s, r) => s + (r.h ? r.p : 0), 0) / n : 0;
   let key = 'none';
   if (n >= 8) key = hr >= 0.85 ? (aw < 0.12 ? 'oracle' : 'scared') : hr < 0.5 ? 'bluff' : ap >= 450 ? 'sniper' : 'surveyor';
-  const T = TYPES[key];
-  let tip = '';
-  if (n >= 8) tip = ` Deine Trefferquote liegt bei ${nf(hr * 100, 0)} %, die Spannen sind im Schnitt ${nf(aw * 100, 0)} % des Maßbands breit.`;
-  $('#ptype').innerHTML = `${typeIcon(T)}<div><h3>${T.t}</h3><p>${T.d}${tip}</p></div>`;
+  const tip = n >= 8 ? t('pr.tip', { h: nf(hr * 100, 0), w: nf(aw * 100, 0) }) : '';
+  $('#ptype').innerHTML = `${typeIcon(TYPES[key])}<div><h3>${esc(t(`type.${key}.t`))}</h3><p>${esc(t(`type.${key}.d`) + tip)}</p></div>`;
   const best = Math.max(0, ...Object.values(days).map(d => d.s));
-  const stats = [[n, 'Runden gespielt'], [n ? nf(hr * 100, 0) + ' %' : '–', 'Trefferquote'], [n ? nf(aw * 100, 0) + ' %' : '–', 'Ø Breite der Spanne'], [n ? nf(ap, 0) : '–', 'Ø Punkte pro Runde'], [best ? nf(best, 0) : '–', 'Bestes Tagesrätsel'], [streak(), 'Tage in Folge']];
-  $('#pstats').innerHTML = stats.map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
-  $('#pcats').innerHTML = CAT_ORDER.map(c => {
+  const stats = [[nf(n, 0), 'pr.s.rounds'], [n ? nf(hr * 100, 0) + ' %' : '–', 'pr.s.hit'], [n ? nf(aw * 100, 0) + ' %' : '–', 'pr.s.width'], [n ? nf(ap, 0) : '–', 'pr.s.pts'], [best ? nf(best, 0) : '–', 'pr.s.best'], [streak(), 'pr.s.streak']];
+  $('#pstats').innerHTML = stats.map(([v, l]) => `<div class="stat"><b>${v}</b><span>${esc(t(l))}</span></div>`).join('');
+  const got = store.get('badges', {});
+  $('#pbadge-count').textContent = t('pr.badgesCount', { n: BADGES.filter(b => got[b]).length, m: BADGES.length });
+  $('#pbadges').innerHTML = BADGES.map(b => `<div class="badge${got[b] ? ' on' : ''}" title="${esc(t(`b.${b}.d`))}"><i>${esc(BADGE_ICON[b])}</i><b>${esc(t(`b.${b}.t`))}</b><span>${esc(t(`b.${b}.d`))}</span></div>`).join('');
+  $('#pcats').innerHTML = ALL_CATS.map(c => {
     const rs = R.filter(r => r.c === c), h = rs.filter(r => r.h).length, p = rs.length ? h / rs.length : 0;
-    return `<div class="cbar"><span>${CATS[c].label}</span><span class="bar"><i style="width:${p * 100}%;background:${CATS[c].color}"></i></span><span class="v">${rs.length ? nf(p * 100, 0) + ' %' : '–'}</span></div>`;
-  }).join('') + '<p class="muted small" style="margin-top:10px">Ideal sind etwa 65 bis 80 %. Darüber setzt du zu breit, darunter zu eng.</p>';
+    return `<div class="cbar"><span>${esc(catText(c, CATS[c].label))}</span><span class="bar"><i style="width:${p * 100}%;background:${CATS[c].color}"></i></span><span class="v">${rs.length ? nf(p * 100, 0) + ' %' : '–'}</span></div>`;
+  }).join('') + `<p class="muted small" style="margin-top:10px">${esc(t('pr.ideal'))}</p>`;
   const dk = Object.keys(days).sort().slice(-14);
-  $('#pdays').innerHTML = dk.length ? `<div class="days">${dk.map(k => { const s = days[k].s; const a = Math.max(.15, Math.min(1, s / 4000)); return `<div class="day"><b style="background:color-mix(in srgb,var(--tape) ${a * 100}%,var(--line))">${nf(s, 0)}</b>${k.slice(8)}.${k.slice(5, 7)}.</div>`; }).join('')}</div>` : '<p class="muted">Noch kein Tagesrätsel beendet.</p>';
+  $('#pdays').innerHTML = dk.length ? `<div class="days">${dk.map(k => { const s = days[k].s; const a = Math.max(.15, Math.min(1, s / 4000)); return `<div class="day"><b style="background:color-mix(in srgb,var(--tape) ${a * 100}%,var(--line))">${nf(s, 0)}</b>${esc(fmtDate(k, { day: 'numeric', month: 'numeric' }))}</div>`; }).join('')}</div>` : `<p class="muted">${esc(t('pr.noDays'))}</p>`;
   drawScatter(R.slice(-150));
 }
 let scatterRO;
@@ -502,42 +649,46 @@ function drawScatter(R) {
     const ticks = [0, .05, .2, .5, 1].map(w => `<line x1="${X(w)}" x2="${X(w)}" y1="${m.t}" y2="${m.t + ih}" stroke="var(--line)"/><text x="${X(w)}" y="${H - 8}" text-anchor="middle">${w * 100} %</text>`).join('');
     const yt = [0, 500, 1000].map(p => `<text x="${m.l - 6}" y="${Y(p) + 4}" text-anchor="end">${nf(p, 0)}</text>`).join('');
     const dots = R.map((r, i) => `<circle cx="${X(r.w).toFixed(1)}" cy="${(r.h ? Y(r.p) : Y(0) - 3 - (i % 4) * 3).toFixed(1)}" r="4.5" fill="${r.h ? 'var(--ink)' : 'var(--red)'}" fill-opacity=".75"/>`).join('');
-    s.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${ticks}${yt}<path d="${curve}" fill="none" stroke="#e0b800" stroke-width="3"/>${dots}${R.length ? '' : `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">Noch keine Runden</text>`}</svg>`;
+    s.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${ticks}${yt}<path d="${curve}" fill="none" stroke="#e0b800" stroke-width="3"/>${dots}${R.length ? '' : `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">${esc(t('pr.noRounds'))}</text>`}</svg>`;
   };
   scatterRO?.disconnect(); scatterRO = new ResizeObserver(draw); scatterRO.observe(s); draw();
 }
 let resetArm = false;
 $('#reset-profile').onclick = () => {
-  if (!resetArm) { resetArm = true; $('#reset-msg').textContent = 'Wirklich? Klick nochmal, um alle Runden und Tagesrätsel zu löschen.'; setTimeout(() => { resetArm = false; $('#reset-msg').textContent = ''; }, 4000); return; }
-  try { Object.keys(localStorage).filter(k => k.startsWith('spanne.') && k !== 'spanne.pid' && k !== 'spanne.name').forEach(k => localStorage.removeItem(k)); } catch {}
-  resetArm = false; $('#reset-msg').textContent = 'Profil gelöscht.'; renderProfile();
+  if (!resetArm) { resetArm = true; $('#reset-msg').textContent = t('pr.resetConfirm'); setTimeout(() => { resetArm = false; $('#reset-msg').textContent = ''; }, 4000); return; }
+  const keep = ['spanne.pid', 'spanne.name', 'spanne.lang', 'spanne.groups'];
+  try { Object.keys(localStorage).filter(k => k.startsWith('spanne.') && !keep.includes(k)).forEach(k => localStorage.removeItem(k)); } catch {}
+  resetArm = false; $('#reset-msg').textContent = t('pr.resetDone'); renderProfile();
 };
 
 // ---------------- Mehrspieler ----------------
-const mp = { ws: null, room: null, you: null, offset: 0, key: '', code: null, retries: 0, leaving: false, sendT: 0, pending: null, phaseDur: 1 };
+const mp = { ws: null, room: null, you: null, offset: 0, key: '', code: null, retries: 0, leaving: false, sendT: 0, pending: null, phaseDur: 1, counted: '' };
 const mpTape = new Tape($('#mp-tape'), { onChange: (lo, hi) => { mpRead(); mpSendRange(lo, hi); }, onCommit: (lo, hi) => mpSendRange(lo, hi, true) });
 const mpReadFn = readout($('#mp-readout'), mpTape);
-const mpRead = () => mp.q && mpReadFn(mp.q, mpTape.lo, mpTape.hi, 1, mp.room?.phase === 'squeeze' ? 'nur noch enger möglich' : '');
+const mpRead = () => mp.q && mpReadFn(mp.q, mpTape.lo, mpTape.hi, 1, mp.room?.phase === 'squeeze' ? t('read.squeeze') : '');
 
-function renderMpEntry() {
+async function renderMpEntry() {
   $('#mp-offline').hidden = API; $('#mp-entry').hidden = !API;
-  $('#mp-name').value = store.get('name', '');
+  $('#mp-name').value = getName();
+  if (API) { await checkServer(); $('#mp-waiting').textContent = waitingText(HEALTH?.waiting || 0); }
 }
-function mpName() { const n = $('#mp-name').value.trim().slice(0, 16); if (!n) { $('#mp-err').textContent = 'Bitte gib zuerst einen Namen ein.'; $('#mp-name').focus(); return null; } store.set('name', n); return n; }
+function mpName() { const n = setName($('#mp-name').value); if (!n) { $('#mp-err').textContent = t('mp.needName'); $('#mp-name').focus(); return null; } return n; }
+$('#mp-quick').onclick = () => { const n = mpName(); if (n) mpConnect({ t: 'quick', name: n, pid: pid() }); };
 $('#mp-create').onclick = () => { const n = mpName(); if (n) mpConnect({ t: 'create', name: n, pid: pid() }); };
-$('#mp-join-form').addEventListener('submit', e => { e.preventDefault(); const n = mpName(); const c = $('#mp-code').value.trim().toUpperCase(); if (!n) return; if (!/^[A-Z]{4}$/.test(c)) { $('#mp-err').textContent = 'Der Code hat vier Buchstaben.'; return; } mpConnect({ t: 'join', code: c, name: n, pid: pid() }); });
+$('#mp-join-form').addEventListener('submit', e => { e.preventDefault(); const n = mpName(); const c = $('#mp-code').value.trim().toUpperCase(); if (!n) return; if (!/^[A-Z]{4}$/.test(c)) { $('#mp-err').textContent = t('mp.codeLen'); return; } mpConnect({ t: 'join', code: c, name: n, pid: pid() }); });
 
 function mpConnect(hello) {
   $('#mp-err').textContent = '';
   mp.leaving = false;
+  if (mp.ws?.readyState === 1 && hello.t === 'quick') return mp.ws.send(JSON.stringify(hello));
   try { mp.ws?.close(); } catch {}
   const ws = mp.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${location.pathname.replace(/[^/]*$/, '')}ws`);
   ws.onopen = () => { ws.send(JSON.stringify(hello)); mp.retries = 0; $('#netstate').textContent = ''; };
-  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch { return; } if (m.t === 'error') { $('#mp-err').textContent = m.msg; mp.code = null; show('mp'); } else if (m.t === 'state') onState(m); };
+  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch { return; } if (m.t === 'error') { $('#mp-err').textContent = t('mp.err.' + m.code); mp.code = null; show('mp'); } else if (m.t === 'state') onState(m); };
   ws.onclose = () => {
     if (mp.ws !== ws || mp.leaving || !mp.code) return;
-    if (mp.retries++ < 6) { $('#netstate').textContent = 'Verbindung verloren, verbinde neu …'; setTimeout(() => mp.code && mpConnect({ t: 'join', code: mp.code, name: store.get('name', 'Anonym'), pid: pid() }), 1200 * mp.retries); }
-    else { $('#netstate').textContent = 'Keine Verbindung zum Server.'; }
+    if (mp.retries++ < 6) { $('#netstate').textContent = t('mp.lost'); setTimeout(() => mp.code && mpConnect({ t: 'join', code: mp.code, name: getName() || 'Anonym', pid: pid() }), 1200 * mp.retries); }
+    else $('#netstate').textContent = t('mp.noConn');
   };
 }
 function mpSend(o) { if (mp.ws?.readyState === 1) mp.ws.send(JSON.stringify(o)); }
@@ -553,37 +704,44 @@ $('#final-leave').onclick = () => show('home');
 function onState(m) {
   const r = mp.room = m.room; mp.you = m.you; mp.code = r.code; mp.offset = r.now - Date.now();
   const me = r.players.find(p => p.id === m.you);
-  const key = r.phase + ':' + r.round;
+  const key = r.phase + ':' + r.round + ':' + r.code;
   const fresh = key !== mp.key; mp.key = key;
   if (fresh && r.deadline) mp.phaseDur = Math.max(1, r.deadline - r.now);
-  if (location.hash !== '#raum-' + r.code) history.replaceState(null, '', '#raum-' + r.code);
+  if (!r.public && location.hash !== '#raum-' + r.code) history.replaceState(null, '', '#raum-' + r.code);
+  if (r.public && location.hash.startsWith('#raum-')) history.replaceState(null, '', location.pathname);
   if (r.phase === 'lobby') { if (current !== 'lobby') show('lobby'); return renderLobby(r, me); }
   if (r.phase === 'final') { if (current !== 'mpfinal') show('mpfinal'); return renderFinal(r, me); }
   if (current !== 'mpgame') show('mpgame');
   renderMpGame(r, me, fresh);
 }
-function renderLobby(r, me) {
-  const host = r.host === mp.you;
+function renderLobby(r) {
+  const host = r.host === mp.you && !r.public;
+  $('#lobby-private').hidden = r.public; $('#lobby-public').hidden = !r.public;
+  $('#lobby-settings').hidden = r.public; $('#lobby-start').hidden = !host;
   $('#lobby-code').textContent = r.code;
-  $('#lobby-players').innerHTML = r.players.map(p => `<li><i style="background:${esc(p.color)}"></i>${esc(p.name)}${p.id === mp.you ? ' <small>(du)</small>' : ''}${p.id === r.host ? ' <small>Host</small>' : ''}</li>`).join('');
+  $('#lobby-players').innerHTML = r.players.map(p => `<li><i style="background:${esc(p.color)}"></i>${esc(p.name)}${p.id === mp.you ? ` <small>${esc(t('lb.you'))}</small>` : ''}${p.id === r.host && !r.public ? ` <small>${esc(t('lb.host'))}</small>` : ''}</li>`).join('');
   for (const [id, val] of [['#set-rounds', r.settings.rounds], ['#set-time', r.settings.tSet]]) $$(id + ' button').forEach(b => { b.classList.toggle('on', Number(b.dataset.v) === val); b.disabled = !host; });
-  $('#lobby-start').hidden = !host;
-  $('#lobby-wait').textContent = host ? (r.players.length < 2 ? 'Allein geht es auch, aber zu zweit macht es mehr Spaß.' : `${r.players.length} im Raum`) : 'Warte, bis der Host das Spiel startet …';
+  $('#lobby-wait').textContent = r.public ? '' : host ? (r.players.length < 2 ? t('lb.alone') : t('lb.count', { n: r.players.length })) : t('lb.waitHost');
+  updQuickMsg();
+}
+function updQuickMsg() {
+  const r = mp.room; if (!r?.public || r.phase !== 'lobby') return;
+  $('#lobby-quick-msg').textContent = r.deadline ? t('lb.quickStart', { s: Math.max(0, Math.ceil((r.deadline - (Date.now() + mp.offset)) / 1000)) }) : t('lb.quickWait');
 }
 $$('#set-rounds button').forEach(b => b.onclick = () => mpSend({ t: 'settings', rounds: Number(b.dataset.v), tSet: mp.room.settings.tSet }));
 $$('#set-time button').forEach(b => b.onclick = () => mpSend({ t: 'settings', tSet: Number(b.dataset.v), rounds: mp.room.settings.rounds }));
 $('#lobby-start').onclick = () => mpSend({ t: 'start' });
 $('#invite-btn').onclick = async () => {
   const link = `${location.origin}${location.pathname}#raum-${mp.room.code}`;
-  try { await navigator.clipboard.writeText(link); $('#invite-msg').textContent = 'Link kopiert.'; } catch { $('#invite-msg').textContent = link; }
+  try { await navigator.clipboard.writeText(link); $('#invite-msg').textContent = t('lb.copied'); } catch { $('#invite-msg').textContent = link; }
 };
 
 function renderMpGame(r, me, fresh) {
   const q = mp.q = r.q;
-  $('#mp-round').textContent = `Runde ${r.round + 1} von ${r.total}`;
-  $('#mp-phase').textContent = { set: 'Geheim setzen', squeeze: 'Squeeze', result: 'Auflösung' }[r.phase];
+  $('#mp-round').textContent = t('g.round', { r: r.round + 1, n: r.total });
+  $('#mp-phase').textContent = t('g.' + r.phase);
   $('#mp-myscore').textContent = nf(me?.score || 0, 0);
-  catChip($('#mp-cat'), q); $('#mp-q').textContent = q.q;
+  catChip($('#mp-cat'), q); $('#mp-q').textContent = qText(q); setPhoto($('#mp-photo'), q);
   const others = r.players.filter(p => p.id !== mp.you && p.lo != null).map(p => ({ lo: p.lo, hi: p.hi, color: p.color, name: p.name }));
   if (fresh) {
     if (r.phase === 'set') { mpTape.setQuestion(q); mpSendRange(mpTape.lo, mpTape.hi, true); }
@@ -601,54 +759,79 @@ function renderMpGame(r, me, fresh) {
   const lockBtn = $('#mp-lock');
   lockBtn.hidden = r.phase === 'result';
   lockBtn.disabled = !!me?.locked || (r.phase === 'squeeze' && me?.sLo == null);
-  lockBtn.textContent = me?.locked ? 'Warte auf die anderen …' : r.phase === 'squeeze' ? 'So bleibt es' : 'Fertig, aufdecken';
-  const res = $('#mp-result'); res.hidden = r.phase !== 'result';
+  lockBtn.textContent = me?.locked ? t('g.waitOthers') : r.phase === 'squeeze' ? t('g.lockSqueeze') : t('g.lockSet');
+  $('#mp-result').hidden = r.phase !== 'result';
   let hint = '';
-  if (r.phase === 'set') hint = 'Niemand sieht deine Spanne. Leg sie fest, bevor die Zeit abläuft.';
-  else if (r.phase === 'squeeze') hint = me?.sLo == null ? 'Du hast im ersten Schritt nichts gesetzt und bist diese Runde raus.' : 'Alle Spannen sind offen. Du darfst deine jetzt nur noch enger machen.';
+  if (r.phase === 'set') hint = t('g.hintSet');
+  else if (r.phase === 'squeeze') hint = me?.sLo == null ? t('g.hintOut') : t('g.hintSqueeze');
   else {
     const best = r.players.filter(p => p.last?.bonus);
-    hint = best.length ? `Engster Treffer: ${best.map(p => p.name).join(', ')} (+250 Bonus)` : 'Niemand hat getroffen.';
-    $('#mp-ans').textContent = `Richtig: ${withUnit(q, fmtAns(q))}`;
-    $('#mp-fact').textContent = q.fact;
+    hint = best.length ? t('g.best', { n: best.map(p => p.name).join(', ') }) : t('g.nobody');
+    $('#mp-ans').textContent = t('res.answerShort', { a: withUnit(q, fmtAns(q)) });
+    $('#mp-fact').textContent = qFact(q);
+    if (fresh && me?.last && !me.last.none) addRound({ c: q.cat, h: me.last.hit ? 1 : 0, w: +(me.last.w || 0).toFixed(4), p: me.last.pts, m: 'm', t: Date.now() });
   }
   $('#mp-hint').textContent = hint;
   const sorted = [...r.players].sort((a, b) => b.score - a.score);
   $('#mp-scores').innerHTML = sorted.map(p => {
-    let d = '';
-    if (r.phase === 'result' && p.last) d = p.last.none ? '<span class="d miss">nichts gesetzt</span>' : p.last.hit ? `<span class="d hit">+${nf(p.last.pts + p.last.bonus, 0)}</span>` : '<span class="d miss">daneben</span>';
-    else d = `<span class="d">${p.locked ? 'fertig' : p.online ? '' : 'offline'}</span>`;
-    return `<li><i style="background:${esc(p.color)}"></i><span class="n">${esc(p.name)}${p.id === mp.you ? ' (du)' : ''}</span>${d}<span class="t">${nf(p.score, 0)}</span></li>`;
+    let d;
+    if (r.phase === 'result' && p.last) d = p.last.none ? `<span class="d miss">${esc(t('g.none'))}</span>` : p.last.hit ? `<span class="d hit">+${nf(p.last.pts + p.last.bonus, 0)}</span>` : `<span class="d miss">${esc(t('g.miss'))}</span>`;
+    else d = `<span class="d">${esc(p.locked ? t('g.done') : p.online ? '' : t('g.offline'))}</span>`;
+    return `<li><i style="background:${esc(p.color)}"></i><span class="n">${esc(p.name)}${p.id === mp.you ? ' ' + esc(t('lb.you')) : ''}</span>${d}<span class="t">${nf(p.score, 0)}</span></li>`;
   }).join('');
 }
 function timerLoop() {
   const r = mp.room, bar = $('#mp-timer');
   if (r && r.deadline && current === 'mpgame') { const left = Math.max(0, r.deadline - (Date.now() + mp.offset)); bar.style.transform = `scaleX(${left / mp.phaseDur})`; bar.style.background = left < 4000 ? 'var(--red)' : 'var(--ink)'; }
+  if (current === 'lobby') updQuickMsg();
   requestAnimationFrame(timerLoop);
 }
 requestAnimationFrame(timerLoop);
 $('#mp-lock').onclick = () => { if (mp.pending) mpSendRange(mpTape.lo, mpTape.hi, true); mpSend({ t: 'lock' }); };
 
-function renderFinal(r, me) {
+function renderFinal(r) {
   const sorted = [...r.players].sort((a, b) => b.score - a.score);
-  $('#final-title').textContent = sorted[0] ? `${sorted[0].name} gewinnt` : 'Endstand';
-  $('#final-list').innerHTML = sorted.map((p, i) => `<li><span class="pl">${i + 1}.</span><i style="background:${esc(p.color)};width:24px;height:24px;border-radius:50%"></i><span>${esc(p.name)}${p.id === mp.you ? ' (du)' : ''}<small>${p.hits} von ${p.rounds} getroffen</small></span><span class="ps">${nf(p.score, 0)}</span></li>`).join('');
-  const host = r.host === mp.you;
-  $('#final-again').hidden = !host; $('#final-lobby').hidden = !host;
-  $('#final-wait').textContent = host ? '' : 'Der Host entscheidet, ob es weitergeht.';
+  $('#final-title').textContent = sorted[0] ? t('f.wins', { n: sorted[0].name }) : t('f.title');
+  $('#final-list').innerHTML = sorted.map((p, i) => `<li><span class="pl">${i + 1}.</span><i style="background:${esc(p.color)};width:24px;height:24px;border-radius:50%"></i><span>${esc(p.name)}${p.id === mp.you ? ' ' + esc(t('lb.you')) : ''}<small>${esc(t('f.hits', { h: p.hits, r: p.rounds }))}</small></span><span class="ps">${nf(p.score, 0)}</span></li>`).join('');
+  const host = r.host === mp.you && !r.public;
+  $('#final-again').hidden = !host; $('#final-lobby').hidden = !host; $('#final-quick').hidden = !r.public;
+  $('#final-wait').textContent = host || r.public ? '' : t('f.waitHost');
+  // Statistik für Abzeichen, nur einmal pro Partie
+  const gameKey = r.code + ':' + r.total + ':' + sorted.map(p => p.id + p.score).join(',');
+  if (mp.counted !== gameKey && r.players.length >= 2) {
+    mp.counted = gameKey; bump('mpGames');
+    if (sorted[0]?.id === mp.you && sorted[0].score > (sorted[1]?.score ?? -1)) bump('mpWins');
+    checkBadges();
+  }
 }
 $('#final-again').onclick = () => mpSend({ t: 'start' });
 $('#final-lobby').onclick = () => mpSend({ t: 'lobby' });
+$('#final-quick').onclick = () => mpSend({ t: 'quick', name: getName() || 'Anonym', pid: pid() });
 
 // ---------------- Start ----------------
-$('#qcount').textContent = QUESTIONS.length;
 (async () => {
+  if (LANG === 'en') { try { EN = (await import('./questions_en.js')).EN || {}; } catch { EN = {}; } }
+  applyStatic();
+  if (HAS_PHOTOS()) $('[data-i18n-html="rules.5"]').insertAdjacentText('beforeend', t('rules.5b'));
+  $('#foot-count').textContent = t('foot.count', { n: QUESTIONS.length });
   show('home');
   API = await checkServer();
-  if (API) renderHome();
-  const h = location.hash.match(/^#raum-([A-Za-z]{4})$/);
-  if (h) {
-    show('mp'); $('#mp-code').value = h[1].toUpperCase();
-    if (API && store.get('name')) mpConnect({ t: 'join', code: h[1].toUpperCase(), name: store.get('name'), pid: pid() });
-  }
+  if (API) { renderHome(); syncScore(); }
+  route();
+  window.addEventListener('hashchange', route);
 })();
+// Links wie #raum-ABCD oder #gruppe-ABC123 öffnen den Raum bzw. die Gruppe, auch wenn die Seite schon offen ist
+function route() {
+  const room = location.hash.match(/^#raum-([A-Za-z]{4})$/);
+  const group = location.hash.match(/^#gruppe-([A-Za-z0-9]{6})$/);
+  if (room) {
+    const code = room[1].toUpperCase();
+    if (mp.code === code) return;
+    show('mp'); $('#mp-code').value = code;
+    if (API && getName()) mpConnect({ t: 'join', code, name: getName(), pid: pid() });
+  } else if (group && API) {
+    const code = group[1].toUpperCase();
+    if (current === 'group' && grCode === code) return;
+    openGroup(code);
+  }
+}
