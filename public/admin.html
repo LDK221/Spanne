@@ -50,6 +50,19 @@ td.n{text-align:right;white-space:nowrap}
   <div class="bars" id="bars"></div>
   <h2>Fragen nach Schwierigkeit <span class="small muted">(letzte 30 Tage, schwerste zuerst)</span></h2>
   <div class="scroll"><table id="qtable"></table></div>
+  <h2>Frage bearbeiten</h2>
+  <div class="panel" id="editor">
+    <p class="small muted">Antwort korrigieren, das Maßband (Skala) enger oder weiter machen, den Fakt ändern oder die Frage für Training und Live-Spiel ausblenden. Gilt sofort für alle. Tipp: Bei Fragen, die fast alle treffen, die Skala enger machen; bei Fragen, die kaum jemand trifft, weiter.</p>
+    <form class="row" id="ed-load"><input id="ed-id" inputmode="numeric" placeholder="Fragen-Nummer, z. B. 51" style="max-width:14em"><button>Laden</button></form>
+    <form id="ed-form" hidden>
+      <p><b id="ed-q"></b> <span class="small muted" id="ed-orig"></span></p>
+      <div class="grid"><label>Antwort<input name="a"></label><label>Skala von<input name="min"></label><label>Skala bis<input name="max"></label></div>
+      <label>Fakt<textarea name="fact" rows="2"></textarea></label>
+      <label class="row" style="gap:6px"><input type="checkbox" name="off" style="width:auto"> In Training und Live-Spiel ausblenden</label>
+      <div class="row"><button class="p">Speichern</button><button type="button" id="ed-reset">Auf Original zurücksetzen</button><span class="small" id="ed-msg"></span></div>
+    </form>
+  </div>
+  <div id="ovlist"></div>
   <h2>Gemeldete Fragen</h2>
   <div id="reports"></div>
   <h2>Eingereichte Fragen</h2>
@@ -80,9 +93,9 @@ async function load() {
     $('#kpis').innerHTML = k.map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
     const max = Math.max(1, ...s.days.map(d => d.players));
     $('#bars').innerHTML = s.days.map(d => `<div><span>${d.players || ''}</span><i style="height:${Math.max(2, d.players / max * 100)}%"></i><span>${d.date.slice(8)}.${d.date.slice(5, 7)}.</span></div>`).join('');
-    $('#qtable').innerHTML = '<thead><tr><th>Frage</th><th>Tag</th><th class="n">Spielende</th><th class="n">Treffer</th></tr></thead><tbody>' +
-      (s.questions.map(q => `<tr><td>${esc(q.q)} <span class="muted small">#${q.id} · ${esc(CATS[q.cat] || q.cat)}</span></td><td>${esc(q.date.slice(5))}</td><td class="n">${q.n}</td><td class="n" style="color:var(${q.rate < .25 ? '--red' : q.rate > .9 ? '--green' : '--ink'})">${nf(q.rate * 100)} %</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Noch keine Daten.</td></tr>') + '</tbody>';
-    loadReports(); loadSubs();
+    $('#qtable').innerHTML = '<thead><tr><th>Frage</th><th>Tag</th><th class="n">Spielende</th><th class="n">Treffer</th><th></th></tr></thead><tbody>' +
+      (s.questions.map(q => `<tr><td>${esc(q.q)} <span class="muted small">#${q.id} · ${esc(CATS[q.cat] || q.cat)}</span></td><td>${esc(q.date.slice(5))}</td><td class="n">${q.n}</td><td class="n" style="color:var(${q.rate < .25 ? '--red' : q.rate > .9 ? '--green' : '--ink'})">${nf(q.rate * 100)} %</td><td><button data-edit="${q.id}">Bearbeiten</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Noch keine Daten.</td></tr>') + '</tbody>';
+    loadReports(); loadSubs(); loadOverrides();
   } catch (e) {
     $('#app').hidden = true; $('#login').hidden = false;
     $('#login-err').textContent = e.code === 'no-token' ? 'Auf dem Server ist noch kein ADMIN_TOKEN gesetzt. Lege ihn bei Render unter Environment an.' : e.status === 401 ? 'Der Schlüssel stimmt nicht.' : token ? 'Server nicht erreichbar.' : '';
@@ -92,7 +105,7 @@ async function loadReports() {
   const { reports } = await api('api/admin/reports');
   $('#reports').innerHTML = reports.length ? reports.map(r => `<div class="panel"><b>${esc(r.q || 'Frage #' + r.qid)}</b><div class="small muted">#${r.qid} · Antwort im Spiel: ${esc(r.a)} ${esc(r.unit === 'year' ? '' : r.unit)} · ${new Date(Number(r.t)).toLocaleString('de-DE')} · ${esc(r.lang)}</div>
     <p><b>${esc({ answer: 'Antwort falsch', unclear: 'Frage unklar', typo: 'Tippfehler/Übersetzung', other: 'Sonstiges' }[r.reason] || r.reason)}</b>${r.note ? ': ' + esc(r.note) : ''}</p>
-    <button data-done="${r.id}">Erledigt</button></div>`).join('') : '<p class="muted">Keine offenen Meldungen.</p>';
+    <div class="row"><button data-edit="${r.qid}">Bearbeiten</button><button data-done="${r.id}">Erledigt</button></div></div>`).join('') : '<p class="muted">Keine offenen Meldungen.</p>';
 }
 function guessRange(d) {
   const a = Number(d.a);
@@ -113,7 +126,32 @@ async function loadSubs() {
     <input type="hidden" name="source" value="${esc(d.source)}">
     <div class="row"><button class="p" value="approve">Freigeben</button><button value="reject">Ablehnen</button><span class="small msg"></span></div></form>`; }).join('') : '<p class="muted">Keine neuen Einreichungen.</p>';
 }
+async function loadOverrides() {
+  const { list } = await api('api/admin/overrides');
+  $('#ovlist').innerHTML = list.length ? '<p class="small muted">Aktive Korrekturen:</p>' + list.map(o => `<div class="small">#${o.id} ${esc(o.q)}: ${[o.a != null && 'Antwort ' + o.a, o.min != null && 'von ' + o.min, o.max != null && 'bis ' + o.max, o.fact && 'Fakt geändert', o.off && 'ausgeblendet'].filter(Boolean).join(', ')} <button data-edit="${o.id}">Bearbeiten</button></div>`).join('') : '';
+}
+let edId = null;
+async function loadEditor(id) {
+  edId = Number(id); $('#ed-msg').textContent = '';
+  try {
+    const q = await api('api/admin/question?id=' + edId);
+    const f = $('#ed-form'); f.hidden = false;
+    $('#ed-q').textContent = `#${q.id} ${q.q}`;
+    $('#ed-orig').textContent = `Original: ${q.original.a} (${q.original.min} bis ${q.original.max}, ${q.scale === 'log' ? 'logarithmisch' : 'linear'}${q.unit === 'year' ? ', Jahr' : q.unit ? ', ' + q.unit : ''})`;
+    f.a.value = q.a; f.min.value = q.min; f.max.value = q.max; f.fact.value = q.fact || ''; f.off.checked = q.off;
+    $('#editor').scrollIntoView({ behavior: 'smooth' });
+  } catch { $('#ed-form').hidden = true; alertMsg('Frage nicht gefunden.'); }
+}
+const alertMsg = m => { $('#ed-msg').textContent = m; };
+$('#ed-load').addEventListener('submit', e => { e.preventDefault(); loadEditor($('#ed-id').value); });
+$('#ed-form').addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target;
+  try { await api('api/admin/override', { id: edId, a: f.a.value, min: f.min.value, max: f.max.value, fact: f.fact.value, off: f.off.checked }); $('#ed-msg').textContent = 'Gespeichert.'; $('#ed-msg').className = 'small ok'; loadOverrides(); }
+  catch (x) { $('#ed-msg').textContent = x.code === 'werte' ? 'Werte prüfen: Die Antwort muss zwischen „von“ und „bis“ liegen.' : 'Fehler beim Speichern.'; $('#ed-msg').className = 'small err'; }
+});
+$('#ed-reset').onclick = async () => { await api('api/admin/override', { id: edId, clear: true }); await loadEditor(edId); $('#ed-msg').textContent = 'Zurückgesetzt.'; loadOverrides(); };
 document.addEventListener('click', async e => {
+  const ed = e.target.closest('[data-edit]'); if (ed) { $('#ed-id').value = ed.dataset.edit; loadEditor(ed.dataset.edit); return; }
   const d = e.target.closest('[data-done]');
   if (d) { await api('api/admin/report-done', { id: Number(d.dataset.done) }); loadReports(); }
 });

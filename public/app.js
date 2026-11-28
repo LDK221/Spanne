@@ -371,7 +371,7 @@ function startDaily(d = today()) {
 }
 function startTraining() { solo.mode = 'train'; solo.score = 0; solo.trainHist = []; solo.idx = 0; show('play'); loadQ(); }
 function nextTrainQ() {
-  const pool = [...QUESTIONS, ...COMMUNITY].filter(q => !solo.recent.includes(q.id));
+  const pool = [...QUESTIONS, ...COMMUNITY].filter(q => !q.off && !solo.recent.includes(q.id));
   const q = pool[Math.floor(Math.random() * pool.length)];
   solo.recent = [...solo.recent, q.id].slice(-120);
   return q;
@@ -1121,6 +1121,7 @@ $('#final-quick').onclick = () => mpSend({ t: 'quick', name: getName() || 'Anony
     $('#legal-links').hidden = false;
     if (HEALTH && HEALTH.impressum === false) $('#imprint-link').textContent = t('lg.notes');
     renderHome(); syncScore();
+    api('api/overrides').then(r => { for (const [id, e] of Object.entries(r.overrides || {})) { const q = QUESTIONS.find(x => x.id === Number(id)); if (q) Object.assign(q, e); } }).catch(() => {});
     api('api/community').then(r => { COMMUNITY = (r.questions || []).filter(q => q && q.q && Number.isFinite(q.a)); }).catch(() => {});
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   }

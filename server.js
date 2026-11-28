@@ -223,7 +223,7 @@ function newCode() { let c; do { c = Array.from({ length: 4 }, () => ALPH[Math.f
 
 function pickQuestions(n) {
   const r = rng(Math.floor(Math.random() * 2e9) + 1);
-  const ALL = [...QUESTIONS, ...features.community()];
+  const ALL = [...QUESTIONS.filter(q => !q.off), ...features.community()];
   const cats = shuffle([...new Set(ALL.map(q => q.cat))], r);
   const byCat = Object.fromEntries(cats.map(c => [c, shuffle(ALL.filter(q => q.cat === c), r)]));
   const out = []; let i = 0;

@@ -105,6 +105,14 @@ const get = (p, h = {}) => fetch(U + p, { headers: h }).then(async r => [r.statu
     const [, k] = await get('api/push/key'); assert.ok(k.key.length > 60);
     const [s] = await get('api/cron/remind'); assert.equal(s, 200);
   });
+  await step('Frage korrigieren (Admin) wirkt auf Wertung und Ausblenden', async () => {
+    const q = Q.QUESTIONS.find(x => x.id === 5);
+    assert.equal((await post('api/admin/override', { id: 5, a: q.a + 1, off: true }, { 'x-admin-token': TOKEN }))[0], 200);
+    const [, o] = await get('api/overrides'); assert.equal(o.overrides[5].a, q.a + 1); assert.equal(o.overrides[5].off, true);
+    assert.equal((await post('api/admin/override', { id: 5, a: q.max + 999 }, { 'x-admin-token': TOKEN }))[0], 400);
+    assert.equal((await post('api/admin/override', { id: 5, clear: true }, { 'x-admin-token': TOKEN }))[0], 200);
+    const [, o2] = await get('api/overrides'); assert.equal(o2.overrides[5], undefined);
+  });
   await step('eigene Daten löschen', async () => {
     assert.equal((await post('api/forget', { pid: 'test-pid-ben1' }))[0], 200);
     const [, st] = await get('api/admin/stats', { 'x-admin-token': TOKEN }); assert.equal(st.openReports, 0);

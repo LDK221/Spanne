@@ -10,7 +10,18 @@ const berlinDate = () => berlin({ year: 'numeric', month: '2-digit', day: '2-dig
 const berlinHour = () => Number(berlin({ hour: '2-digit', hourCycle: 'h23' }));
 const addDays = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 
+// Korrekturen an Fragen (Antwort, Skala, Fakt, ausblenden), gespeichert in der Datenbank und beim Start angewandt
+const ORIGINAL = new Map();
+export function applyOverrides(list, ov) {
+  for (const q of list) {
+    if (!ORIGINAL.has(q.id)) ORIGINAL.set(q.id, { a: q.a, min: q.min, max: q.max, fact: q.fact, off: false });
+    Object.assign(q, ORIGINAL.get(q.id), ov[q.id] || {});
+  }
+}
+
 export function createFeatures(store) {
+  let overrides = {};
+  (async () => { try { overrides = JSON.parse((await store.getKV('overrides')) || '{}'); applyOverrides(QUESTIONS, overrides); } catch (e) { console.error('Korrekturen', e.message); } })();
   // ---------- Community-Fragen (für Training und Live-Spiel) ----------
   let community = [];
   async function loadCommunity() {
@@ -172,6 +183,7 @@ export function createFeatures(store) {
         }
         return sendJson(res, 400, { error: 'action' });
       }
+      if (P === '/api/overrides' && req.method === 'GET') return sendJson(res, 200, { overrides });
       if (P === '/api/community' && req.method === 'GET') return sendJson(res, 200, { questions: community });
 
       if (P === '/api/push/key') { const v = await ensureVapid(); return sendJson(res, 200, { key: v.publicKey }); }
@@ -216,6 +228,30 @@ export function createFeatures(store) {
           }
           return sendJson(res, 400, { error: 'action' });
         }
+        if (P === '/api/admin/override' && req.method === 'POST') {
+          const b = await readBody(req);
+          const id = Number(b.id), q = QUESTIONS.find(x => x.id === id);
+          if (!q) return sendJson(res, 404, { error: 'qid' });
+          if (b.clear) { delete overrides[id]; }
+          else {
+            const o = ORIGINAL.get(id) || q, num = v => (v === '' || v == null ? undefined : Number(String(v).replace(',', '.')));
+            const a = num(b.a) ?? o.a, min = num(b.min) ?? o.min, max = num(b.max) ?? o.max;
+            if (![a, min, max].every(Number.isFinite) || min >= max || a < min || a > max || (q.scale === 'log' && min <= 0)) return sendJson(res, 400, { error: 'werte' });
+            const e = {};
+            if (a !== o.a) e.a = a; if (min !== o.min) e.min = min; if (max !== o.max) e.max = max;
+            const fact = cut(b.fact, 400); if (fact && fact !== o.fact) e.fact = fact;
+            if (b.off) e.off = true;
+            if (Object.keys(e).length) overrides[id] = e; else delete overrides[id];
+          }
+          await store.setKV('overrides', JSON.stringify(overrides)); applyOverrides(QUESTIONS, overrides);
+          return sendJson(res, 200, { ok: true, override: overrides[id] || null });
+        }
+        if (P === '/api/admin/question' && req.method === 'GET') {
+          const id = Number(url.searchParams.get('id')), q = QUESTIONS.find(x => x.id === id);
+          if (!q) return sendJson(res, 404, { error: 'qid' });
+          return sendJson(res, 200, { id, q: q.q, a: q.a, min: q.min, max: q.max, scale: q.scale, unit: q.unit, fact: q.fact, off: !!q.off, original: ORIGINAL.get(id), override: overrides[id] || null });
+        }
+        if (P === '/api/admin/overrides') return sendJson(res, 200, { list: Object.entries(overrides).map(([id, e]) => ({ id: Number(id), q: QUESTIONS.find(x => x.id === Number(id))?.q, ...e })) });
         if (P === '/api/admin/push-test' && req.method === 'POST') return sendJson(res, 200, await sendReminders(origin, true));
         return sendJson(res, 404, { error: 'not found' });
       }
