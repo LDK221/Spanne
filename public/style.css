@@ -306,3 +306,4 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   .week th,.week td{padding:6px 3px;font-size:13px}
   .badges{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
+@media (max-width:480px){.controls .joker{flex:1 1 100%}.controls .btn.big{flex:1 1 100%}}
