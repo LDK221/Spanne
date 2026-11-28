@@ -16,8 +16,8 @@ const ALL_CATS = HAS_PHOTOS() ? [...CAT_ORDER, 'foto'] : CAT_ORDER;
 
 // Englische Fragentexte (werden nur bei Bedarf geladen)
 let EN = {};
-const qText = q => (LANG === 'en' && EN[q.id]?.q) || q.q;
-const qFact = q => (LANG === 'en' && EN[q.id]?.f) || q.fact;
+const qText = q => (LANG === 'en' && (q.q_en || EN[q.id]?.q)) || q.q;
+const qFact = q => (LANG === 'en' && (q.f_en || EN[q.id]?.f)) || q.fact;
 
 // ---------------- Formatierung ----------------
 const nf = (v, dec) => Number(v).toLocaleString(LOCALE(), { maximumFractionDigits: dec, minimumFractionDigits: 0 });
@@ -218,7 +218,7 @@ function setPhoto(fig, q) {
   if (!q.img) return;
   const img = fig.querySelector('img');
   if (img.getAttribute('src') !== q.img) { img.src = q.img; img.alt = t('photo.alt'); }
-  fig.querySelector('figcaption').textContent = t('photo.credit', { c: q.credit || '' });
+  fig.querySelector('figcaption').textContent = t('photo.credit', { c: (LANG === 'en' && q.credit_en) || q.credit || '' });
 }
 
 // ---------------- Spielerdaten ----------------
