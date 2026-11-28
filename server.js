@@ -1,0 +1,272 @@
+// SPANNE – Server: liefert die Website aus, betreibt Live-Räume (WebSocket) und die Tages-Bestenliste.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { QUESTIONS, CAT_ORDER, scoreRange, shuffle, rng } from './public/questions.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC = path.join(__dirname, 'public');
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const SCORES_FILE = path.join(DATA_DIR, 'scores.json');
+const PORT = Number(process.env.PORT) || 3000;
+
+const T_SET = 20_000, T_SQUEEZE = 12_000, T_RESULT = 8_000;
+const BONUS = 250;
+const COLORS = ['#e4002b', '#0057b8', '#00875a', '#7a3cff', '#d35400', '#0b7285', '#c2185b', '#5d4037'];
+
+// ---------------- Bestenliste ----------------
+let scores = {};
+try { scores = JSON.parse(fs.readFileSync(SCORES_FILE, 'utf8')); } catch { scores = {}; }
+let saveTimer = null;
+function saveScores() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      const keep = Object.keys(scores).sort().slice(-60); // nur die letzten 60 Tage aufheben
+      const out = {}; for (const k of keep) out[k] = scores[k];
+      scores = out;
+      fs.writeFileSync(SCORES_FILE, JSON.stringify(scores));
+    } catch (e) { console.error('Speichern fehlgeschlagen', e.message); }
+  }, 1000);
+}
+const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16) || 'Anonym';
+const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s);
+function dateNear(s) { const d = Date.parse(s + 'T12:00:00Z'); return Math.abs(d - Date.now()) < 2 * 864e5; }
+
+function leaderboard(date) {
+  const list = Object.values(scores[date] || {}).sort((a, b) => b.score - a.score || a.t - b.t);
+  return { date, count: list.length, top: list.slice(0, 50).map(({ name, score, grid }) => ({ name, score, grid })), all: list.map(e => e.score) };
+}
+
+// ---------------- HTTP ----------------
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+
+function sendJson(res, code, obj) { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); }
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/api/health') return sendJson(res, 200, { ok: true, rooms: rooms.size });
+  if (url.pathname === '/api/leaderboard' && req.method === 'GET') {
+    const date = url.searchParams.get('date');
+    if (!isDate(date)) return sendJson(res, 400, { error: 'date' });
+    return sendJson(res, 200, leaderboard(date));
+  }
+  if (url.pathname === '/api/score' && req.method === 'POST') {
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 2000) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const { date, pid, name, score, grid } = JSON.parse(body);
+        if (!isDate(date) || !dateNear(date)) return sendJson(res, 400, { error: 'date' });
+        if (typeof pid !== 'string' || pid.length < 8 || pid.length > 64) return sendJson(res, 400, { error: 'pid' });
+        const sc = Math.round(Number(score));
+        if (!Number.isFinite(sc) || sc < -1000 || sc > 6000) return sendJson(res, 400, { error: 'score' });
+        const g = String(grid || '').slice(0, 40);
+        scores[date] ||= {};
+        if (!scores[date][pid]) scores[date][pid] = { name: cleanName(name), score: sc, grid: g, t: Date.now() };
+        else scores[date][pid].name = cleanName(name); // Punktzahl nur einmal pro Tag, Name darf sich ändern
+        saveScores();
+        sendJson(res, 200, leaderboard(date));
+      } catch { sendJson(res, 400, { error: 'json' }); }
+    });
+    return;
+  }
+  // statische Dateien
+  let p = decodeURIComponent(url.pathname);
+  if (p === '/' || !path.extname(p)) p = '/index.html';
+  const file = path.normalize(path.join(PUBLIC, p));
+  if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
+  fs.readFile(file, (err, buf) => {
+    if (err) { res.writeHead(404); return res.end('Nicht gefunden'); }
+    res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+    // index.html ist ohne Grundgerüst geschrieben (damit es auch als Claude-Artifact läuft) – hier ergänzen
+    if (file.endsWith('index.html') && !/^\s*<!doctype/i.test(buf.toString('utf8', 0, 30))) {
+      return res.end('<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>' + buf + '</body></html>');
+    }
+    res.end(buf);
+  });
+});
+
+// ---------------- Räume ----------------
+const rooms = new Map();
+const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+function newCode() { let c; do { c = Array.from({ length: 4 }, () => ALPH[Math.floor(Math.random() * ALPH.length)]).join(''); } while (rooms.has(c)); return c; }
+
+function pickQuestions(n) {
+  const r = rng(Math.floor(Math.random() * 2e9) + 1);
+  const byCat = Object.fromEntries(CAT_ORDER.map(c => [c, shuffle(QUESTIONS.filter(q => q.cat === c), r)]));
+  const out = []; let i = 0;
+  const cats = shuffle(CAT_ORDER, r);
+  while (out.length < n) { const c = cats[i % cats.length]; out.push(byCat[c][Math.floor(i / cats.length)]); i++; }
+  return out;
+}
+
+function publicQ(q, reveal) { const { a, fact, ...rest } = q; return reveal ? q : rest; }
+
+function view(room, me) {
+  const q = room.qs[room.round];
+  const showRanges = room.phase !== 'set';
+  return {
+    t: 'state', you: me.id,
+    room: {
+      code: room.code, host: room.host, phase: room.phase, round: room.round, total: room.total,
+      deadline: room.deadline, now: Date.now(), settings: room.settings,
+      q: q && room.phase !== 'lobby' ? publicQ(q, room.phase === 'result' || room.phase === 'final') : null,
+      players: [...room.players.values()].map(p => ({
+        id: p.id, name: p.name, color: p.color, score: p.score, online: p.online, locked: p.locked,
+        lo: showRanges || p.id === me.id ? p.lo : null, hi: showRanges || p.id === me.id ? p.hi : null,
+        has: p.lo != null,
+        sLo: p.sLo, sHi: p.sHi,
+        last: room.phase === 'result' || room.phase === 'final' ? p.last : null,
+        hits: p.hits, rounds: p.rounds,
+      })),
+    },
+  };
+}
+
+function broadcast(room) { for (const p of room.players.values()) if (p.ws && p.ws.readyState === 1) p.ws.send(JSON.stringify(view(room, p))); }
+
+function setPhase(room, phase, ms) {
+  clearTimeout(room.timer);
+  room.phase = phase;
+  room.deadline = ms ? Date.now() + ms : null;
+  if (ms) room.timer = setTimeout(() => advance(room), ms);
+  broadcast(room);
+}
+
+function startRound(room) {
+  for (const p of room.players.values()) { p.lo = p.hi = p.sLo = p.sHi = null; p.locked = false; p.last = null; }
+  setPhase(room, 'set', room.settings.tSet);
+}
+
+function resolve(room) {
+  const q = room.qs[room.round];
+  const res = [];
+  for (const p of room.players.values()) {
+    if (p.lo == null) { p.last = { hit: false, pts: 0, w: null, bonus: 0, none: true }; continue; }
+    const r = scoreRange(q, p.lo, p.hi);
+    p.last = { ...r, bonus: 0 };
+    if (r.hit && r.pts > 0) res.push(p); // Bonus nur für echte Treffer mit Punkten
+  }
+  if (res.length) {
+    const best = Math.min(...res.map(p => p.last.w));
+    for (const p of res) if (p.last.w - best < 1e-9) p.last.bonus = BONUS;
+  }
+  for (const p of room.players.values()) {
+    p.rounds++; if (p.last.hit) p.hits++;
+    p.score += p.last.pts + p.last.bonus;
+  }
+}
+
+function advance(room) {
+  if (room.phase === 'set') {
+    for (const p of room.players.values()) { p.locked = false; p.sLo = p.lo; p.sHi = p.hi; }
+    setPhase(room, 'squeeze', T_SQUEEZE);
+  } else if (room.phase === 'squeeze') {
+    resolve(room);
+    setPhase(room, 'result', T_RESULT);
+  } else if (room.phase === 'result') {
+    if (room.round + 1 >= room.total) setPhase(room, 'final', 0);
+    else { room.round++; startRound(room); }
+  }
+}
+
+function maybeAllLocked(room) {
+  const active = [...room.players.values()].filter(p => p.online);
+  if (active.length && active.every(p => p.locked)) advance(room);
+}
+
+function touch(room) { room.lastActive = Date.now(); }
+
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
+
+wss.on('connection', ws => {
+  let room = null, me = null;
+  ws.on('message', raw => {
+    let m; try { m = JSON.parse(raw); } catch { return; }
+    if (!m || typeof m.t !== 'string') return;
+
+    if (m.t === 'create' || m.t === 'join') {
+      const pid = typeof m.pid === 'string' ? m.pid.slice(0, 64) : Math.random().toString(36).slice(2);
+      if (m.t === 'create') {
+        const code = newCode();
+        room = { code, host: pid, phase: 'lobby', round: 0, total: 7, qs: [], players: new Map(), timer: null, deadline: null, settings: { rounds: 7, tSet: T_SET }, lastActive: Date.now() };
+        rooms.set(code, room);
+      } else {
+        room = rooms.get(String(m.code || '').toUpperCase().trim());
+        if (!room) return ws.send(JSON.stringify({ t: 'error', msg: 'Diesen Raum gibt es nicht (mehr).' }));
+        if (!room.players.has(pid)) {
+          if (room.players.size >= 8) return ws.send(JSON.stringify({ t: 'error', msg: 'Der Raum ist voll (max. 8).' }));
+          if (room.phase !== 'lobby' && room.phase !== 'final') return ws.send(JSON.stringify({ t: 'error', msg: 'Das Spiel läuft schon. Warte auf die nächste Runde.' }));
+        }
+      }
+      me = room.players.get(pid);
+      if (me) { if (me.ws && me.ws !== ws) try { me.ws.close(); } catch {} me.ws = ws; me.online = true; me.name = cleanName(m.name); }
+      else {
+        const used = new Set([...room.players.values()].map(p => p.color));
+        me = { id: pid, name: cleanName(m.name), color: COLORS.find(c => !used.has(c)) || COLORS[0], ws, online: true, score: 0, hits: 0, rounds: 0, lo: null, hi: null, sLo: null, sHi: null, locked: false, last: null };
+        room.players.set(pid, me);
+      }
+      if (!room.players.has(room.host) || !room.players.get(room.host).online) room.host = pid;
+      touch(room); broadcast(room);
+      return;
+    }
+    if (!room || !me) return;
+    touch(room);
+    const isHost = room.host === me.id;
+
+    if (m.t === 'settings' && isHost && room.phase === 'lobby') {
+      const r = Number(m.rounds); if ([5, 7, 10].includes(r)) room.settings.rounds = r;
+      const ts = Number(m.tSet); if ([15000, 20000, 30000].includes(ts)) room.settings.tSet = ts;
+      broadcast(room);
+    } else if (m.t === 'start' && isHost && (room.phase === 'lobby' || room.phase === 'final')) {
+      room.total = room.settings.rounds; room.round = 0; room.qs = pickQuestions(room.total);
+      for (const [id, p] of room.players) { if (!p.online) room.players.delete(id); else { p.score = 0; p.hits = 0; p.rounds = 0; } }
+      startRound(room);
+    } else if (m.t === 'range' && (room.phase === 'set' || room.phase === 'squeeze') && !me.locked) {
+      const q = room.qs[room.round];
+      let lo = Number(m.lo), hi = Number(m.hi);
+      if (!Number.isFinite(lo) || !Number.isFinite(hi)) return;
+      if (lo > hi) [lo, hi] = [hi, lo];
+      lo = Math.max(q.min, lo); hi = Math.min(q.max, hi);
+      if (room.phase === 'squeeze') {
+        if (me.sLo == null) return; // wer im ersten Durchgang nichts gesetzt hat, darf nicht mehr einsteigen
+        lo = Math.max(lo, me.sLo); hi = Math.min(hi, me.sHi); if (lo > hi) lo = hi;
+      }
+      me.lo = lo; me.hi = hi;
+      // Spannen sind in Phase 1 geheim: nur dem Spieler selbst bestätigen, anderen nur "hat gesetzt"
+      broadcast(room);
+    } else if (m.t === 'lock' && (room.phase === 'set' || room.phase === 'squeeze')) {
+      if (me.lo == null && room.phase === 'set') return;
+      me.locked = true; broadcast(room); maybeAllLocked(room);
+    } else if (m.t === 'skip' && isHost && room.phase === 'result') {
+      advance(room);
+    } else if (m.t === 'lobby' && isHost && room.phase === 'final') {
+      for (const p of room.players.values()) { p.score = 0; p.hits = 0; p.rounds = 0; p.last = null; }
+      setPhase(room, 'lobby', 0);
+    } else if (m.t === 'leave') {
+      room.players.delete(me.id); leaveCleanup(room); me = null; room = null;
+    }
+  });
+  ws.on('close', () => {
+    if (!room || !me || me.ws !== ws) return;
+    me.online = false; me.ws = null;
+    if (room.phase === 'lobby' || room.phase === 'final') room.players.delete(me.id);
+    leaveCleanup(room);
+  });
+});
+
+function leaveCleanup(room) {
+  const online = [...room.players.values()].filter(p => p.online);
+  if (!online.length) { clearTimeout(room.timer); rooms.delete(room.code); return; }
+  if (!online.some(p => p.id === room.host)) room.host = online[0].id;
+  broadcast(room);
+  if (room.phase === 'set' || room.phase === 'squeeze') maybeAllLocked(room);
+}
+
+setInterval(() => { for (const [c, r] of rooms) if (Date.now() - r.lastActive > 30 * 60_000) { clearTimeout(r.timer); rooms.delete(c); } }, 60_000);
+
+server.listen(PORT, () => console.log(`SPANNE läuft auf http://localhost:${PORT}`));

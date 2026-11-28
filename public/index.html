@@ -1,0 +1,208 @@
+<title>Spanne</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="SPANNE – das tägliche Schätzspiel, bei dem du auf dein eigenes Wissen wettest. Je enger deine Spanne, desto mehr Punkte.">
+<meta name="theme-color" content="#ffd400">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffd400'/%3E%3Cpath d='M18 14v36M46 14v36' stroke='%23111' stroke-width='7' stroke-linecap='round'/%3E%3Cpath d='M18 32h28' stroke='%23e4002b' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+
+<header class="top band">
+  <button class="logo" id="go-home" aria-label="Zur Startseite">
+    <svg viewBox="0 0 40 28" aria-hidden="true"><path d="M5 3v22M35 3v22" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M5 14h30" stroke="var(--red)" stroke-width="3.5"/></svg>
+    <span>Spanne</span>
+  </button>
+  <nav class="topnav">
+    <button data-go="profile" class="navbtn">Profil</button>
+    <button data-go="howto" class="navbtn">Regeln</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ============ START ============ -->
+  <section id="v-home" class="view band">
+    <div class="hero">
+      <h1>Wie sicher bist du dir wirklich?</h1>
+      <p class="lede">Gib keine Zahl ab, sondern einen Bereich. Trifft die Antwort, gibt es Punkte, und je enger dein Bereich, desto mehr. Daneben bedeutet null.</p>
+    </div>
+    <div class="demo" id="demo" aria-hidden="true"></div>
+
+    <div class="cards">
+      <article class="card daily" id="daily-card">
+        <div class="card-head"><span class="pill">Tagesrätsel <b id="daily-no"></b></span><span class="muted" id="daily-date"></span></div>
+        <h2 id="daily-title">5 Fragen, ein Joker</h2>
+        <p id="daily-sub" class="muted">Jeden Tag die gleichen Fragen für alle. Dauert etwa drei Minuten.</p>
+        <div class="row"><button class="btn primary" id="daily-btn">Jetzt spielen</button><span class="streak" id="streak"></span></div>
+      </article>
+      <article class="card">
+        <h3>Live gegen andere</h3>
+        <p class="muted">Bis zu 8 Leute in einem Raum. Alle setzen geheim, dann werden die Spannen aufgedeckt, und du darfst nur noch enger werden.</p>
+        <button class="btn" data-go="mp">Raum öffnen</button>
+      </article>
+      <article class="card">
+        <h3>Training ohne Ende</h3>
+        <p class="muted">Zufällige Fragen aus allen Kategorien. Ideal, um dein Gespür für die eigene Unsicherheit zu schärfen.</p>
+        <button class="btn" id="train-btn">Trainieren</button>
+      </article>
+    </div>
+
+    <div class="board-wrap" id="home-board" hidden>
+      <h3>Heute ganz vorne</h3>
+      <ol class="board" id="home-board-list"></ol>
+    </div>
+  </section>
+
+  <!-- ============ SPIEL (solo) ============ -->
+  <section id="v-play" class="view band" hidden>
+    <div class="playbar">
+      <button class="link" data-go="home">← Zurück</button>
+      <div class="dots" id="dots"></div>
+      <div class="scorebox"><span class="muted">Punkte</span> <b id="play-score">0</b></div>
+    </div>
+    <div class="qwrap">
+      <span class="cat" id="play-cat"></span>
+      <h2 class="question" id="play-q"></h2>
+    </div>
+    <div class="tape-host" id="play-tape"></div>
+    <div class="readout" id="play-readout"></div>
+    <div class="controls" id="play-controls">
+      <button class="joker" id="joker-btn" aria-pressed="false" hidden><span class="jk">Joker</span><span class="muted small">doppelte Punkte, −300 bei Fehlschuss</span></button>
+      <button class="btn primary big" id="lock-btn">Spanne festlegen</button>
+    </div>
+    <div class="result" id="play-result" hidden>
+      <div class="res-head"><b id="res-verdict"></b><span class="res-pts" id="res-pts"></span></div>
+      <p class="res-ans" id="res-ans"></p>
+      <p class="res-fact" id="res-fact"></p>
+      <button class="btn primary big" id="next-btn">Weiter</button>
+    </div>
+  </section>
+
+  <!-- ============ TAGES-ENDE ============ -->
+  <section id="v-end" class="view band" hidden>
+    <div class="end-top">
+      <div>
+        <span class="pill">Tagesrätsel <b id="end-no"></b></span>
+        <div class="bignum" id="end-score">0</div>
+        <div class="grid-emoji" id="end-grid"></div>
+        <p class="muted" id="end-verdict"></p>
+      </div>
+      <div class="end-actions">
+        <button class="btn primary big" id="share-btn">Ergebnis teilen</button>
+        <textarea id="share-fallback" readonly hidden></textarea>
+        <p class="muted small" id="share-msg"></p>
+        <p class="muted">Nächstes Rätsel in <b id="countdown"></b></p>
+      </div>
+    </div>
+    <ol class="recap" id="end-recap"></ol>
+    <div class="board-wrap" id="end-board" hidden>
+      <h3>Bestenliste heute</h3>
+      <form class="namerow" id="name-form">
+        <label for="name-input">Dein Name</label>
+        <input id="name-input" maxlength="16" autocomplete="nickname" placeholder="z. B. Kalle">
+        <button class="btn">Eintragen</button>
+      </form>
+      <p class="rankline" id="rankline"></p>
+      <ol class="board" id="end-board-list"></ol>
+    </div>
+    <div class="row"><button class="btn" data-go="home">Zur Startseite</button><button class="btn" id="end-train">Weiter trainieren</button></div>
+  </section>
+
+  <!-- ============ PROFIL ============ -->
+  <section id="v-profile" class="view band" hidden>
+    <h2 class="vtitle">Dein Kalibrierungs-Profil</h2>
+    <div class="ptype" id="ptype"></div>
+    <div class="stats" id="pstats"></div>
+    <div class="pgrid">
+      <div class="panel"><h3>Trefferquote nach Kategorie</h3><div id="pcats"></div></div>
+      <div class="panel"><h3>Mut gegen Treffer</h3><div class="fig" id="pfig"></div><p class="muted small">Jeder Punkt ist eine deiner letzten Runden: links eng, rechts breit. Rot heißt daneben.</p></div>
+    </div>
+    <div class="panel"><h3>Letzte Tagesrätsel</h3><div id="pdays"></div></div>
+    <div class="row"><button class="btn" id="reset-profile">Profil zurücksetzen</button><span class="muted small" id="reset-msg"></span></div>
+  </section>
+
+  <!-- ============ REGELN ============ -->
+  <section id="v-howto" class="view band" hidden>
+    <h2 class="vtitle">So funktioniert Spanne</h2>
+    <ol class="steps">
+      <li><b>Bereich ziehen.</b> Zieh die beiden schwarzen Backen auf dem Maßband auseinander oder zusammen. Mit + und − stellst du sie fein ein, die ganze Spanne kannst du auch in der Mitte greifen und verschieben.</li>
+      <li><b>Treffer oder nichts.</b> Liegt die richtige Antwort in deinem Bereich, bekommst du bis zu 1000 Punkte. Die Formel ist 1000 × (1 − Breite)³, wobei die Breite der Anteil am ganzen Maßband ist. Liegt sie daneben, gibt es 0 Punkte.</li>
+      <li><b>Der Joker.</b> Einmal pro Tagesrätsel kannst du alles setzen: doppelte Punkte bei einem Treffer, 300 Punkte Abzug bei einem Fehlschuss.</li>
+      <li><b>Große Zahlen.</b> Bei Entfernungen, Einwohnern oder Preisen ist das Maßband logarithmisch: Jeder Teilstrich bedeutet „zehnmal so viel“. So ist 100 bis 1000 genauso breit wie 1000 bis 10.000.</li>
+      <li><b>Live-Modus „Squeeze“.</b> Alle setzen ihren Bereich geheim. Dann werden alle Bereiche aufgedeckt, und du darfst deinen nur noch verkleinern. Der engste Treffer jeder Runde bekommt 250 Bonuspunkte.</li>
+    </ol>
+    <div class="panel tip"><b>Die Strategie dahinter:</b> Wer immer trifft, setzt zu breit. Wer selten trifft, überschätzt sich. Die meisten Punkte holst du, wenn du etwa zwei von drei Fragen triffst. Dein Profil zeigt dir, wo du stehst.</div>
+    <button class="btn primary" data-go="home">Los geht’s</button>
+  </section>
+
+  <!-- ============ MEHRSPIELER: EINSTIEG ============ -->
+  <section id="v-mp" class="view band" hidden>
+    <h2 class="vtitle">Live-Raum</h2>
+    <div id="mp-offline" class="panel" hidden>
+      <h3>Mehrspieler braucht den Spanne-Server</h3>
+      <p>Diese Seite läuft gerade ohne Server, deshalb funktionieren nur Tagesrätsel, Training und Profil. Wenn du <code>npm start</code> im Projektordner ausführst oder die App online stellst (siehe README), sind Live-Räume und die Bestenliste dabei.</p>
+    </div>
+    <div id="mp-entry" class="mp-entry">
+      <div class="panel">
+        <label for="mp-name">Dein Name</label>
+        <input id="mp-name" maxlength="16" autocomplete="nickname" placeholder="z. B. Kalle">
+      </div>
+      <div class="panel">
+        <h3>Neuen Raum erstellen</h3>
+        <p class="muted">Du bekommst einen Code, den du an deine Freunde schickst.</p>
+        <button class="btn primary" id="mp-create">Raum erstellen</button>
+      </div>
+      <form class="panel" id="mp-join-form">
+        <h3>Einem Raum beitreten</h3>
+        <label for="mp-code">Raum-Code</label>
+        <div class="row"><input id="mp-code" maxlength="4" placeholder="ABCD" class="code-in" autocapitalize="characters"><button class="btn">Beitreten</button></div>
+      </form>
+      <p class="err" id="mp-err"></p>
+    </div>
+  </section>
+
+  <!-- ============ MEHRSPIELER: LOBBY ============ -->
+  <section id="v-lobby" class="view band" hidden>
+    <div class="lobby-top">
+      <div><span class="muted">Raum-Code</span><div class="roomcode" id="lobby-code"></div></div>
+      <div class="invite"><button class="btn" id="invite-btn">Einladungslink kopieren</button><p class="muted small" id="invite-msg"></p></div>
+    </div>
+    <h3>Im Raum</h3>
+    <ul class="plist" id="lobby-players"></ul>
+    <div class="panel" id="lobby-settings">
+      <h3>Einstellungen</h3>
+      <div class="seg" id="set-rounds" role="group" aria-label="Runden"><span>Runden</span><button data-v="5">5</button><button data-v="7">7</button><button data-v="10">10</button></div>
+      <div class="seg" id="set-time" role="group" aria-label="Zeit"><span>Zeit zum Setzen</span><button data-v="15000">15 s</button><button data-v="20000">20 s</button><button data-v="30000">30 s</button></div>
+    </div>
+    <div class="row"><button class="btn primary big" id="lobby-start">Spiel starten</button><span class="muted" id="lobby-wait"></span></div>
+    <button class="link" id="lobby-leave">Raum verlassen</button>
+  </section>
+
+  <!-- ============ MEHRSPIELER: SPIEL ============ -->
+  <section id="v-mpgame" class="view band" hidden>
+    <div class="playbar">
+      <span class="muted" id="mp-round"></span>
+      <span class="phase" id="mp-phase"></span>
+      <span class="scorebox"><span class="muted">Du</span> <b id="mp-myscore">0</b></span>
+    </div>
+    <div class="timer"><i id="mp-timer"></i></div>
+    <div class="qwrap"><span class="cat" id="mp-cat"></span><h2 class="question" id="mp-q"></h2></div>
+    <div class="tape-host" id="mp-tape"></div>
+    <div class="readout" id="mp-readout"></div>
+    <p class="hint" id="mp-hint"></p>
+    <div class="controls"><button class="btn primary big" id="mp-lock">Fertig</button></div>
+    <div class="result" id="mp-result" hidden><p class="res-ans" id="mp-ans"></p><p class="res-fact" id="mp-fact"></p></div>
+    <ul class="scores" id="mp-scores"></ul>
+  </section>
+
+  <!-- ============ MEHRSPIELER: ENDE ============ -->
+  <section id="v-mpfinal" class="view band" hidden>
+    <h2 class="vtitle" id="final-title">Endstand</h2>
+    <ol class="podium" id="final-list"></ol>
+    <div class="row"><button class="btn primary big" id="final-again">Noch eine Partie</button><button class="btn" id="final-lobby">Zur Lobby</button><button class="link" id="final-leave">Verlassen</button></div>
+    <p class="muted" id="final-wait"></p>
+  </section>
+</main>
+
+<footer class="foot band"><span>Spanne · <span id="qcount"></span> Fragen in 6 Kategorien</span><span class="muted" id="netstate"></span></footer>
+
+<script type="module" src="app.js"></script>

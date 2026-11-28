@@ -1,0 +1,16 @@
+{
+  "name": "spanne",
+  "version": "1.0.0",
+  "description": "SPANNE – das Schätzspiel, bei dem du auf dein eigenes Wissen wettest",
+  "main": "index.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "ws": "^8.23.1"
+  },
+  "type": "module"
+}
