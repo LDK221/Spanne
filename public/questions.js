@@ -441,6 +441,7 @@ function balance(q) {
     const S = Math.ceil(raw / mag) * mag, r = S >= 1000 ? 50 : S >= 200 ? 10 : 5;
     let min = Math.round((q.a - S * p) / r) * r;
     if (q.a >= 0 && min < 0 && q.unit !== '°C') min = 0;
+    min = min + 0 || 0;
     if (min > q.a) min -= r; if (min + S < q.a) min += r;
     return { ...q, min, max: min + S };
   }
