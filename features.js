@@ -1,6 +1,6 @@
 // Zusatzfunktionen: Fragen melden, Fragen einreichen, Community-Fragen, Admin-Bereich, Push-Erinnerungen.
 import webpush from 'web-push';
-import { QUESTIONS, CAT_ORDER, dailyQuestions, scoreRange } from './public/questions.js';
+import { QUESTIONS, CAT_ORDER2 as CAT_ORDER, dailyQuestions, scoreRange } from './public/questions.js';
 
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 const cut = (s, n) => String(s ?? '').replace(/[\u0000-\u0008\u000b-\u001f<>]/g, '').trim().slice(0, n);

@@ -8,8 +8,13 @@ export const CATS = {
   teuer:  { label: 'Wie teuer?',  color: '#d35400' },
   lange:  { label: 'Wie lange?',  color: '#0b7285' },
   foto:   { label: 'Foto',        color: '#111111' },
+  alt:    { label: 'Wie alt?',    color: '#6d4c41' },
+  heiss:  { label: 'Wie heiß?',   color: '#c2185b' },
 };
 export const CAT_ORDER = ['wann', 'weit', 'viele', 'gross', 'teuer', 'lange'];
+// Ab NEWCAT_START wechseln sich im Tagesrätsel acht Kategorien ab (vorher sechs, damit alte Tage gleich bleiben)
+export const CAT_ORDER2 = [...CAT_ORDER, 'alt', 'heiss'];
+export const NEWCAT_START = '2026-12-14';
 
 const Q = (cat, q, a, min, max, scale, unit, fact, dec = 0) => ({ cat, q, a, min, max, scale, unit, fact, dec });
 const Y = (q, a, min, max, fact) => Q('wann', q, a, min, max, 'lin', 'year', fact);
@@ -402,6 +407,8 @@ export const HAS_PHOTOS = () => PHOTOS.length > 0;
 
 let RAW5 = [];
 try { RAW5 = (await import('./questions_w5.js')).RAW5 || []; } catch { RAW5 = []; }
+let RAW7 = [];
+try { RAW7 = (await import('./questions_w7.js')).RAW7 || []; } catch { RAW7 = []; }
 
 // ---------------- Ausgewogene Skalen ----------------
 // Die Antwort liegt je Frage an einer festen, pseudozufälligen Stelle zwischen 15 und 85 % des Maßbands,
@@ -428,6 +435,15 @@ function balance(q) {
     if (min > q.a) min -= r; if (min + S < q.a) min += r;
     return { ...q, min, max: min + S };
   }
+  if (q.scale === 'lin') {
+    // z. B. Temperaturen oder Lebensalter: Spanne ca. 1,5-fache Antwort, mindestens 40
+    const raw = Math.max(40, Math.abs(q.a) * 1.5), mag = 10 ** Math.floor(Math.log10(raw));
+    const S = Math.ceil(raw / mag) * mag, r = S >= 1000 ? 50 : S >= 200 ? 10 : 5;
+    let min = Math.round((q.a - S * p) / r) * r;
+    if (q.a >= 0 && min < 0 && q.unit !== '°C') min = 0;
+    if (min > q.a) min -= r; if (min + S < q.a) min += r;
+    return { ...q, min, max: min + S };
+  }
   return q;
 }
 
@@ -437,6 +453,7 @@ export const QUESTIONS = [
   ...[...RAW.map(q => ({ ...q, wave: 1 })), ...RAW2.map(q => ({ ...q, wave: 2 })), ...RAW3.map(q => ({ ...q, wave: 3 }))].map((q, i) => ({ id: i + 1, ...tag(q) })),
   ...PHOTOS.map((q, i) => ({ id: 1001 + i, ...q, wave: q.wave || 4 })),
   ...RAW5.map((q, i) => { const { en, ...rest } = q; return { id: 2001 + i, ...rest, q_en: en?.q, f_en: en?.f, wave: 6 }; }),
+  ...RAW7.map((q, i) => { const { en, ...rest } = q; return { id: 3001 + i, ...rest, q_en: en?.q, f_en: en?.f, wave: 7 }; }),
 ].map(balance);
 
 // ---------- Hilfsfunktionen (Client & Server) ----------
@@ -469,7 +486,7 @@ function pools() {
   const waves = [...new Set(QUESTIONS.map(q => q.wave))].sort((a, b) => a - b);
   const mk = (key, f) => waves.flatMap(w => shuffle(QUESTIONS.filter(q => q.wave === w && f(q) && !legacy.has(q.id)), rng(hashStr('pool-' + key + '-w' + w))));
   POOLS = {};
-  for (const c of CAT_ORDER) POOLS['cat:' + c] = mk(c, q => q.cat === c && !q.theme && !q.img);
+  for (const c of CAT_ORDER2) POOLS['cat:' + c] = mk(c, q => q.cat === c && !q.theme && !q.img);
   POOLS['theme:sport'] = mk('sport', q => q.theme === 'sport' && !q.img);
   POOLS['theme:pop'] = mk('pop', q => q.theme === 'pop' && !q.img);
   POOLS.photo = mk('photo', q => !!q.img);
@@ -482,8 +499,9 @@ export function dailyPlan(dateStr) {
   if (theme) return { kind: 'theme', theme, keys: Array(5).fill('theme:' + theme) };
   const photo = pools().photo.length > 0 && dateStr >= PHOTO_START;
   const n = photo ? 4 : 5;
-  const pick = new Set(Array.from({ length: n }, (_, i) => CAT_ORDER[(i + d) % 6]));
-  const keys = CAT_ORDER.filter(c => pick.has(c)).map(c => 'cat:' + c);
+  const order = dateStr >= NEWCAT_START && pools()['cat:alt'].length && pools()['cat:heiss'].length ? CAT_ORDER2 : CAT_ORDER;
+  const pick = new Set(Array.from({ length: n }, (_, i) => order[(i + d) % order.length]));
+  const keys = order.filter(c => pick.has(c)).map(c => 'cat:' + c);
   if (photo) keys.splice(2, 0, 'photo');
   return { kind: 'mix', keys };
 }

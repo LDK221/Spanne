@@ -75,7 +75,7 @@ td.n{text-align:right;white-space:nowrap}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = (v, d = 0) => Number(v).toLocaleString('de-DE', { maximumFractionDigits: d });
-const CATS = { wann: 'Wann?', weit: 'Wie weit?', viele: 'Wie viele?', gross: 'Wie groß?', teuer: 'Wie teuer?', lange: 'Wie lange?', foto: 'Foto' };
+const CATS = { wann: 'Wann?', weit: 'Wie weit?', viele: 'Wie viele?', gross: 'Wie groß?', teuer: 'Wie teuer?', lange: 'Wie lange?', foto: 'Foto', alt: 'Wie alt?', heiss: 'Wie heiß?' };
 let token = ''; try { token = localStorage.getItem('spanne.admin') || ''; } catch {}
 async function api(path, body) {
   const r = await fetch('/' + path.replace(/^\//, ''), { method: body ? 'POST' : 'GET', headers: { 'x-admin-token': token, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });

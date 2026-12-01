@@ -248,7 +248,7 @@ const UNITS_EN = {
   'Mio. €': 'million €', 'Mrd. CHF': 'billion CHF', 'Mio. £': 'million £', 'Mrd. Jahre': 'billion years', 'Mal': 'times', 'Tore': 'goals', 'Titel': 'titles',
   'Teams': 'teams', 'Medaillen': 'medals', 'Oscars': 'Oscars', 'Folgen': 'episodes', 'Staffeln': 'seasons', 'Songs': 'songs',
 };
-const CATS_EN = { wann: 'When?', weit: 'How far?', viele: 'How many?', gross: 'How big?', teuer: 'How much?', lange: 'How long?', foto: 'Photo' };
+const CATS_EN = { wann: 'When?', weit: 'How far?', viele: 'How many?', gross: 'How big?', teuer: 'How much?', lange: 'How long?', foto: 'Photo', alt: 'How old?', heiss: 'How hot?' };
 
 const pick = () => { try { const s = localStorage.getItem('spanne.lang'); if (s === 'de' || s === 'en') return s; } catch {} return /^de\b/i.test(navigator.language || 'de') ? 'de' : 'en'; };
 export let LANG = pick();

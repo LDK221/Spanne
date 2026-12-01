@@ -1,4 +1,4 @@
-import { QUESTIONS, CATS, CAT_ORDER, HAS_PHOTOS, dailyQuestions, dailyPlan, dayIndex, toPos, fromPos, roundVal, scoreRange, potential } from './questions.js';
+import { QUESTIONS, CATS, CAT_ORDER, CAT_ORDER2, HAS_PHOTOS, dailyQuestions, dailyPlan, dayIndex, toPos, fromPos, roundVal, scoreRange, potential } from './questions.js';
 import { t, LANG, LOCALE, setLang, unitText, catText, applyStatic } from './i18n.js';
 
 const $ = s => document.querySelector(s);
@@ -12,7 +12,7 @@ const pad = n => String(n).padStart(2, '0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const today = () => ymd(new Date());
 const JOKER_MISS = -300;
-const ALL_CATS = HAS_PHOTOS() ? [...CAT_ORDER, 'foto'] : CAT_ORDER;
+const ALL_CATS = [...CAT_ORDER2.filter(c => QUESTIONS.some(q => q.cat === c)), ...(HAS_PHOTOS() ? ['foto'] : [])];
 
 // Englische Fragentexte (werden nur bei Bedarf geladen)
 let EN = {};
@@ -650,7 +650,7 @@ $('#report-form').addEventListener('submit', async e => {
 // ---------- Frage einreichen ----------
 function renderSubmit() {
   $('#sb-offline').hidden = API; $('#sb-form').hidden = !API;
-  $('#sb-cat').innerHTML = `<option value="" disabled selected>–</option>` + CAT_ORDER.map(c => `<option value="${c}">${esc(catText(c, CATS[c].label))}</option>`).join('');
+  $('#sb-cat').innerHTML = `<option value="" disabled selected>–</option>` + CAT_ORDER2.map(c => `<option value="${c}">${esc(catText(c, CATS[c].label))}</option>`).join('');
   $('#sb-name').value = getName(); $('#sb-msg').textContent = '';
 }
 $('#sb-form').addEventListener('submit', async e => {
