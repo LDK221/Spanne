@@ -29,14 +29,20 @@
     </div>
     <div class="demo" id="demo" aria-hidden="true"></div>
 
-    <div class="cards">
-      <article class="card daily" id="daily-card">
-        <div class="card-head"><span class="pill"><span data-i18n="daily.pill"></span> <b id="daily-no"></b></span><span class="muted" id="daily-date"></span></div>
+    <article class="daily-hero" id="daily-card">
+      <div class="dh-main">
+        <div class="card-head"><span class="pill"><span data-i18n="daily.pill"></span> <b id="daily-no"></b></span><span class="dh-date" id="daily-date"></span></div>
         <h2 id="daily-title"></h2>
         <p class="theme-line" id="daily-theme"></p>
-        <p id="daily-sub" class="muted"></p>
-        <div class="row"><button class="btn primary" id="daily-btn"></button><span class="streak" id="streak"></span></div>
-      </article>
+        <p id="daily-sub" class="dh-sub"></p>
+        <div class="row"><button class="btn big dh-btn" id="daily-btn"></button><span class="streak" id="streak"></span></div>
+      </div>
+      <ol class="dh-cats" id="daily-cats" aria-label="Heute"></ol>
+    </article>
+
+    <div class="row archive-row"><button class="link" id="archive-btn" data-i18n="home.archive" hidden></button></div>
+
+    <div class="cards">
       <article class="card">
         <h3 data-i18n="card.live"></h3>
         <p class="muted" data-i18n="card.liveText"></p>
@@ -46,16 +52,15 @@
       <article class="card">
         <h3 data-i18n="card.train"></h3>
         <p class="muted" data-i18n="card.trainText"></p>
-        <button class="btn" id="train-btn" data-i18n="card.trainBtn"></button>
+        <div class="btnrow"><button class="btn" id="train-btn" data-i18n="card.trainBtn"></button></div>
+      </article>
+      <article class="card" id="quiz-band" hidden>
+        <h3 data-i18n="qz.card"></h3>
+        <p class="muted" data-i18n="qz.cardText"></p>
+        <ul class="glist compact" id="my-quizzes"></ul>
+        <div class="btnrow"><button class="btn" data-go="qcreate" data-i18n="qz.create"></button></div>
       </article>
     </div>
-
-    <div class="row archive-row"><button class="link" id="archive-btn" data-i18n="home.archive" hidden></button></div>
-
-    <section class="quizband" id="quiz-band" hidden>
-      <div><h3 data-i18n="qz.card"></h3><p class="muted" data-i18n="qz.cardText"></p></div>
-      <div class="qb-side"><button class="btn primary" data-go="qcreate" data-i18n="qz.create"></button><ul class="glist" id="my-quizzes"></ul></div>
-    </section>
 
     <div class="home-lower">
       <div class="board-wrap" id="home-board" hidden>

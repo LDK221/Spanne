@@ -36,6 +36,12 @@ const get = (p, h = {}) => fetch(U + p, { headers: h }).then(async r => [r.statu
       assert.ok(q.q && q.fact, `Frage ${q.id} ohne Text oder Fakt`);
     }
   });
+  await step('Antworten liegen nicht gehäuft in der Mitte des Maßbands', () => {
+    const ps = Q.QUESTIONS.map(q => Q.toPos(q, q.a));
+    const mid = ps.filter(p => p > 0.4 && p < 0.6).length / ps.length;
+    assert.ok(mid < 0.4, `zu viele Antworten in der Mitte: ${Math.round(mid * 100)} %`);
+    assert.ok(ps.every(p => p >= 0.1 && p <= 0.92), 'Antwort zu nah am Rand');
+  });
   await step('Tagesrätsel #1 ist unverändert', () => assert.deepEqual(Q.dailyQuestions('2026-11-28').map(q => q.id), [51, 96, 117, 129, 146]));
   await step('Tagesrätsel #2 ist unverändert', () => assert.deepEqual(Q.dailyQuestions('2026-11-29').map(q => q.id), [10, 16, 92, 154, 133]));
   await step('nächste 90 Tage: je 5 verschiedene Fragen, Themen-Tage stimmen', () => {

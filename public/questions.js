@@ -403,13 +403,41 @@ export const HAS_PHOTOS = () => PHOTOS.length > 0;
 let RAW5 = [];
 try { RAW5 = (await import('./questions_w5.js')).RAW5 || []; } catch { RAW5 = []; }
 
+// ---------------- Ausgewogene Skalen ----------------
+// Die Antwort liegt je Frage an einer festen, pseudozufälligen Stelle zwischen 15 und 85 % des Maßbands,
+// damit „einfach die Mitte nehmen“ nicht hilft. Log-Skalen umfassen einheitlich 4 Zehnerpotenzen,
+// Jahres-Skalen je nach Epoche 150 bis 2000 Jahre (Obergrenze 2040).
+const NICE = [1, 2, 2.5, 5];
+function niceLog(v) {
+  const e = Math.floor(Math.log10(v)); let best = 10 ** e, bd = Infinity;
+  for (let k = e - 1; k <= e + 1; k++) for (const n of NICE) { const c = n * 10 ** k, d = Math.abs(Math.log10(c / v)); if (d < bd) { bd = d; best = c; } }
+  return +best.toPrecision(3);
+}
+function balance(q) {
+  if (q.balanced === false) return q;
+  const u = (hashStr('pos-' + q.id) % 10000) / 10000, p = 0.15 + 0.7 * u;
+  if (q.scale === 'log' && q.a > 0) {
+    const min = niceLog(q.a / 10 ** (4 * p));
+    return { ...q, min, max: +(min * 1e4).toPrecision(3) };
+  }
+  if (q.unit === 'year') {
+    const S = q.a >= 1800 ? 150 : q.a >= 1000 ? 400 : q.a >= 0 ? 1000 : 2000;
+    const r = S >= 1000 ? 100 : 10;
+    let min = Math.round((q.a - S * p) / r) * r;
+    if (min + S > 2040) min = 2040 - S;
+    if (min > q.a) min -= r; if (min + S < q.a) min += r;
+    return { ...q, min, max: min + S };
+  }
+  return q;
+}
+
 // Feste Nummernbereiche: Grundfragen 1–334, Fotos ab 1001, fünfte Welle ab 2001, Community-Fragen ab 100001.
 // Neue Fragen und Fotos immer hinten anhängen, dann ändern sich weder Nummern noch bestehende Tagesrätsel.
 export const QUESTIONS = [
   ...[...RAW.map(q => ({ ...q, wave: 1 })), ...RAW2.map(q => ({ ...q, wave: 2 })), ...RAW3.map(q => ({ ...q, wave: 3 }))].map((q, i) => ({ id: i + 1, ...tag(q) })),
   ...PHOTOS.map((q, i) => ({ id: 1001 + i, ...q, wave: q.wave || 4 })),
   ...RAW5.map((q, i) => { const { en, ...rest } = q; return { id: 2001 + i, ...rest, q_en: en?.q, f_en: en?.f, wave: 6 }; }),
-];
+].map(balance);
 
 // ---------- Hilfsfunktionen (Client & Server) ----------
 export function hashStr(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }

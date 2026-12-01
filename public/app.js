@@ -76,7 +76,7 @@ class Tape {
   setQuestion(q, lo, hi) {
     this.q = q; this.bounds = null; this.locked = false; this.others = [];
     this.lo = lo ?? roundVal(q, fromPos(q, 0.3)); this.hi = hi ?? roundVal(q, fromPos(q, 0.7));
-    this.el.classList.remove('locked'); this.track.querySelector('.needle').hidden = true;
+    this.el.classList.remove('locked', 'great'); this.track.querySelector('.needle').hidden = true;
     this.renderOthers(); this.drawTicks(); this.render();
   }
   setRange(lo, hi) { this.lo = lo; this.hi = hi; this.render(); }
@@ -211,7 +211,20 @@ function readout(host, tape) {
     host.querySelector('.unit').textContent = note || (unitOf(q) ? t('read.in', { u: unitOf(q) }) : t('read.year')) + (q.scale === 'log' ? t('read.log') : '');
   };
 }
-const catChip = (el, q) => { el.textContent = catText(q.cat, CATS[q.cat].label); el.style.background = CATS[q.cat].color; };
+// Symbole je Kategorie
+const ICON_PATHS = {
+  wann: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  weit: '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>',
+  viele: '<circle cx="7" cy="7" r="1.8" fill="currentColor"/><circle cx="17" cy="7" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="7" cy="17" r="1.8" fill="currentColor"/><circle cx="17" cy="17" r="1.8" fill="currentColor"/>',
+  gross: '<path d="M2 20l7-12 4 6 3-4 6 10z"/>',
+  teuer: '<circle cx="12" cy="12" r="9"/><path d="M15.5 9a4 4 0 1 0 0 6M7.5 11h6M7.5 13.5h6"/>',
+  lange: '<path d="M7 3h10v3l-5 6-5-6zM7 21h10v-3l-5-6-5 6z"/>',
+  foto: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l2-3h4l2 3"/><circle cx="12" cy="13.5" r="3.5"/>',
+  alt: '<path d="M4 21h16v-8H4zM4 16.5c2 1.5 4 1.5 6 0s4-1.5 6 0 2 1.5 4 0M12 13V9"/><path d="M12 4.5c1 1 1 2.5 0 3-1-.5-1-2 0-3z" fill="currentColor"/>',
+  heiss: '<path d="M10 4a2 2 0 1 1 4 0v10.3a4 4 0 1 1-4 0z"/><path d="M12 9v7"/>',
+};
+const catIcon = c => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[c] || ''}</svg>`;
+const catChip = (el, q) => { el.innerHTML = catIcon(q.cat) + `<span>${esc(catText(q.cat, CATS[q.cat].label))}</span>`; el.style.background = CATS[q.cat].color; };
 // Foto-Fragen: Bild zeigen; die Beschreibung (die das Jahr verraten könnte) erst nach der Auflösung
 function setPhoto(fig, q) {
   fig.hidden = !q.img;
@@ -325,10 +338,11 @@ function renderHome() {
   $('#daily-theme').textContent = plan.kind === 'theme' ? t('daily.theme.' + plan.theme) : plan.keys?.includes('photo') ? t('daily.photo') : '';
   $('#daily-theme').hidden = !$('#daily-theme').textContent;
   $('#archive-btn').hidden = dayIndex(d) < 1;
+  $('#daily-cats').innerHTML = dailyQuestions(d).map((q, i) => { const a = ds?.answers?.[i]; return `<li><span class="ci" style="background:${CATS[q.cat].color}">${catIcon(q.cat)}</span>${esc(catText(q.cat, CATS[q.cat].label))}${a ? `<small>${a.pts > 0 ? '+' : ''}${nf(a.pts, 0)}</small>` : ''}</li>`; }).join('');
   const st = streak(); $('#streak').textContent = st > 1 ? t('daily.streak', { n: st }) : '';
   if (!demoTape) {
     demoTape = new Tape($('#demo'));
-    const q = QUESTIONS.find(x => x.q.includes('Eiffelturm eröffnet'));
+    const q = { ...QUESTIONS.find(x => x.q.includes('Eiffelturm eröffnet')), min: 1700, max: 2000 };
     demoTape.setQuestion(q, 1880, 1895); demoTape.setLocked(true);
     const sc = (lo, hi) => scoreRange(q, lo, hi).pts;
     demoTape.setOthers([{ lo: 1850, hi: 1950, color: '#0057b8', name: t('home.demoMia', { pts: sc(1850, 1950) }) }, { lo: 1900, hi: 1910, color: '#e4002b', name: t('home.demoTom') }]);
@@ -379,7 +393,7 @@ function loadQ() {
   const q = solo.q = solo.mode === 'daily' || solo.mode === 'quiz' ? solo.qs[solo.idx] : nextTrainQ();
   solo.joker = false;
   catChip($('#play-cat'), q); $('#play-q').textContent = qText(q); setPhoto($('#play-photo'), q);
-  if (q.community) $('#play-cat').textContent += ' · ' + t('cm.by', { n: q.by || 'Anonym' });
+  if (q.community) $('#play-cat').insertAdjacentText('beforeend', ' · ' + t('cm.by', { n: q.by || 'Anonym' }));
   if (q.quiz) { $('#play-cat').textContent = t('qz.label') + ' · ' + solo.quiz.title; $('#play-cat').style.background = '#111'; }
   $('#report-box').hidden = !!q.quiz;
   $('#report-box').open = false; $('#rp-msg').textContent = ''; $('#rp-note').value = '';
@@ -422,7 +436,7 @@ function lockSolo() {
       else { const ad = store.get('archDone', []); if (!ad.includes(solo.date)) store.set('archDone', [...ad, solo.date]); }
     }
   } else solo.trainHist.push(r.hit);
-  playTape.setLocked(true); playTape.showAnswer(q.a);
+  playTape.setLocked(true); playTape.showAnswer(q.a); playTape.el.classList.toggle('great', r.hit && r.w < 0.05);
   $$('#play-readout .nud').forEach(b => b.disabled = true);
   $('#play-controls').hidden = true;
   const res = $('#play-result'); res.hidden = false; res.className = 'result ' + (r.hit ? 'hit' : 'miss');
