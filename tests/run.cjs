@@ -259,6 +259,16 @@ const get = (p, h = {}) => fetch(U + p, { headers: h }).then(async r => [r.statu
       await p.click('#v-zeit [data-go="home"]'); assert.match(await p.textContent('#zeit-title'), /Punkte/);
       await p.reload(); await p.waitForTimeout(700); await p.click('#zeit-btn'); assert.equal(await p.isVisible('#zs-lock'), false);
     });
+    await step('Zeitstrahl: fehlgeschlagenes Senden wird nachgereicht', async () => {
+      const p = await page({ locale: 'de-DE' }); await p.goto(U); await p.waitForTimeout(700);
+      await p.evaluate(() => localStorage.setItem('spanne.name', JSON.stringify('Nachzügler')));
+      await p.route('**/api/zeit', r => r.request().method() === 'POST' ? r.abort() : r.continue());
+      await p.click('#zeit-btn'); await p.click('#zs-lock'); await p.waitForTimeout(800);
+      assert.match(await p.textContent('#zs-msg'), /nachgereicht/);
+      await p.unroute('**/api/zeit'); await p.reload(); await p.waitForTimeout(1200);
+      await p.click('#zeit-btn'); await p.waitForTimeout(1000);
+      assert.match(await p.textContent('#zs-board'), /Nachzügler/);
+    });
     await step('Admin-Seite mit Passwort', async () => {
       const p = await page(); await p.goto(U + 'admin'); await p.fill('#token', TOKEN); await p.click('#login-form button'); await p.waitForTimeout(800);
       assert.match(await p.textContent('#kpis'), /Spielende heute/);

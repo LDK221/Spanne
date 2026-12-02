@@ -121,7 +121,7 @@ const DE = {
   'zs.pill': 'Zeitstrahl', 'zs.fresh': '6 Ereignisse, eine Reihenfolge', 'zs.sub': 'Bring sie in die richtige zeitliche Reihenfolge. Jeden Tag neu.', 'zs.play': 'Zeitstrahl spielen', 'zs.result': 'Ergebnis ansehen', 'zs.points': '{n} Punkte',
   'zs.howto': 'Bring die Ereignisse in die richtige Reihenfolge: das früheste nach oben. Verschieben mit den Pfeilen oder am Griff ziehen.', 'zs.lock': 'Reihenfolge festlegen', 'zs.up': 'Nach oben', 'zs.down': 'Nach unten', 'zs.drag': 'Ziehen zum Verschieben',
   'zs.v3': 'Perfekt! Alles in der richtigen Reihenfolge.', 'zs.v2': 'Fast perfekt.', 'zs.v1': 'Ein paar Ereignisse sind durcheinandergeraten.', 'zs.v0': 'Die Zeit hat dich heute ausgetrickst.',
-  'zs.shareText': 'SPANNE Zeitstrahl #{no} · {s} Punkte', 'zs.board': 'Bestenliste Zeitstrahl', 'zs.tape': 'So liegen die Ereignisse auf dem Zeitstrahl', 'zs.yours': 'Deine Reihenfolge', 'zs.next': 'Neuer Zeitstrahl in',
+  'zs.shareText': 'SPANNE Zeitstrahl #{no} · {s} Punkte', 'zs.board': 'Bestenliste Zeitstrahl', 'zs.tape': 'So liegen die Ereignisse auf dem Zeitstrahl', 'zs.yours': 'Deine Reihenfolge', 'zs.next': 'Neuer Zeitstrahl in', 'zs.sendFail': 'Ergebnis konnte noch nicht an die Bestenliste geschickt werden. Es wird beim nächsten Öffnen automatisch nachgereicht.',
   'tr.title': 'Training', 'tr.text': 'Wähle, welche Kategorien im Training vorkommen dürfen. Deine Auswahl wird gespeichert.', 'tr.all': 'Alle', 'tr.none': 'Keine', 'tr.start': 'Training starten', 'tr.count': '{n} Fragen', 'tr.empty': 'Wähle mindestens eine Kategorie.', 'tr.change': 'Kategorien',
   'bc': 'v. Chr.', 'bcShort': 'v.', 'k': 'Tsd', 'M': 'Mio', 'B': 'Mrd',
 };
@@ -248,7 +248,7 @@ const EN = {
   'zs.pill': 'Timeline', 'zs.fresh': '6 events, one order', 'zs.sub': 'Put them in the right chronological order. New every day.', 'zs.play': 'Play timeline', 'zs.result': 'See result', 'zs.points': '{n} points',
   'zs.howto': 'Put the events in the right order: earliest at the top. Move them with the arrows or drag the handle.', 'zs.lock': 'Lock in order', 'zs.up': 'Move up', 'zs.down': 'Move down', 'zs.drag': 'Drag to move',
   'zs.v3': 'Perfect! Everything in the right order.', 'zs.v2': 'Almost perfect.', 'zs.v1': 'A few events got mixed up.', 'zs.v0': 'Time tricked you today.',
-  'zs.shareText': 'SPANNE Timeline #{no} · {s} points', 'zs.board': 'Timeline leaderboard', 'zs.tape': 'Where the events sit on the timeline', 'zs.yours': 'Your order', 'zs.next': 'New timeline in',
+  'zs.shareText': 'SPANNE Timeline #{no} · {s} points', 'zs.board': 'Timeline leaderboard', 'zs.tape': 'Where the events sit on the timeline', 'zs.yours': 'Your order', 'zs.next': 'New timeline in', 'zs.sendFail': 'Could not send your result to the leaderboard yet. It will be sent automatically next time.',
   'tr.title': 'Training', 'tr.text': 'Choose which categories can appear in training. Your choice is saved.', 'tr.all': 'All', 'tr.none': 'None', 'tr.start': 'Start training', 'tr.count': '{n} questions', 'tr.empty': 'Choose at least one category.', 'tr.change': 'Categories',
   'bc': 'BC', 'bcShort': 'BC', 'k': 'k', 'M': 'M', 'B': 'B',
 };

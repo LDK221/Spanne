@@ -333,10 +333,11 @@ $('#lang-btn').onclick = () => setLang(LANG === 'en' ? 'de' : 'en');
 
 // ---------------- Server ----------------
 let API = false, HEALTH = null;
+checkServer.tries = 0;
 async function checkServer() {
   if (!/^https?:$/.test(location.protocol)) return false;
   try {
-    const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 2500);
+    const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 2500 + (checkServer.tries++ ? 45000 : 0));
     const r = await fetch('api/health', { cache: 'no-store', signal: ac.signal }); clearTimeout(tm);
     HEALTH = r.ok ? await r.json() : null;
     return HEALTH?.ok === true;
@@ -995,8 +996,21 @@ $('#zs-lock').onclick = async () => {
   const res = { order: [...zs.order], score: r.score, marks: r.marks, grid: r.marks.map(m => ['🟥', '🟨', '🟩'][m]).join('') };
   store.set('zeit.' + zs.date, res);
   showZeitResult(res, true);
-  if (API) { try { const b = await api('api/zeit', { date: zs.date, pid: pid(), name: getName() || 'Anonym', order: res.order }); renderZeitBoard(b); } catch {} }
+  if (!API && await checkServer()) { API = true; apiOn(); }
+  syncZeit(zs.date);
 };
+// Zeitstrahl-Ergebnis an den Server schicken (auch nachträglich, z. B. wenn der Server beim Spielen noch schlief)
+async function syncZeit(d) {
+  const res = store.get('zeit.' + d); if (!API || !res) return;
+  const onView = current === 'zeit' && zs.date === d;
+  if (onView) $('#zs-board-wrap').hidden = false;
+  try {
+    const b = store.get('zeitSent.' + d) ? await api(`api/zeit?date=${d}&pid=${encodeURIComponent(pid())}`)
+      : await api('api/zeit', { date: d, pid: pid(), name: getName() || 'Anonym', order: res.order });
+    store.set('zeitSent.' + d, true);
+    if (current === 'zeit' && zs.date === d) renderZeitBoard(b);
+  } catch (e) { if (current === 'zeit' && zs.date === d) $('#zs-msg').textContent = t('zs.sendFail'); }
+}
 function showZeitResult(res, fresh) {
   zs.order = res.order;
   $('#zs-howto').hidden = true; $('#zs-controls').hidden = true; $('#zs-res').hidden = false; $('#zs-head').hidden = false;
@@ -1015,7 +1029,7 @@ function showZeitResult(res, fresh) {
   const tick = () => { const n = new Date(), m = new Date(n); m.setHours(24, 0, 0, 0); const s = Math.max(0, Math.floor((m - n) / 1000)); $('#zs-count').textContent = `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; };
   tick(); clearInterval(zs.timer); zs.timer = setInterval(() => { if (current !== 'zeit') return clearInterval(zs.timer); tick(); }, 1000);
   $('#zs-board-wrap').hidden = !API;
-  if (API && !fresh) api(`api/zeit?date=${zs.date}&pid=${encodeURIComponent(pid())}`).then(renderZeitBoard).catch(() => {});
+  if (!fresh) syncZeit(zs.date);
   if (fresh) checkBadges();
 }
 function renderZeitBoard(b) {
@@ -1285,18 +1299,24 @@ $('#final-quick').onclick = () => mpSend({ t: 'quick', name: getName() || 'Anony
   $('#foot-count').textContent = t('foot.count', { n: QUESTIONS.length });
   show('home');
   API = await checkServer();
-  if (API) {
+  if (API) apiOn();
+  route();
+  window.addEventListener('hashchange', route);
+  // Kostenloser Server schläft nach Pausen und braucht zum Aufwachen oft über 30 Sekunden: im Hintergrund weiter versuchen
+  if (!API && /^https?:$/.test(location.protocol)) for (let i = 0; i < 3 && !API; i++) if (await checkServer()) { API = true; apiOn(); if (current === 'home') renderHome(); }
+})();
+function apiOn() {
+  if (apiOn.done) return; apiOn.done = true;
+  {
     $('#forget-btn').hidden = false;
     $('#legal-links').hidden = false;
     if (HEALTH && HEALTH.impressum === false) $('#imprint-link').textContent = t('lg.notes');
-    renderHome(); syncScore();
+    renderHome(); syncScore(); syncZeit(today());
     api('api/overrides').then(r => { for (const [id, e] of Object.entries(r.overrides || {})) { const q = QUESTIONS.find(x => x.id === Number(id)); if (q) Object.assign(q, e); } }).catch(() => {});
     api('api/community').then(r => { COMMUNITY = (r.questions || []).filter(q => q && q.q && Number.isFinite(q.a)); }).catch(() => {});
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   }
-  route();
-  window.addEventListener('hashchange', route);
-})();
+}
 // Links wie #raum-ABCD oder #gruppe-ABC123 öffnen den Raum bzw. die Gruppe, auch wenn die Seite schon offen ist
 function route() {
   const room = location.hash.match(/^#raum-([A-Za-z]{4})$/);
