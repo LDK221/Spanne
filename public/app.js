@@ -226,13 +226,37 @@ const ICON_PATHS = {
 const catIcon = c => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[c] || ''}</svg>`;
 const catChip = (el, q) => { el.innerHTML = catIcon(q.cat) + `<span>${esc(catText(q.cat, CATS[q.cat].label))}</span>`; el.style.background = CATS[q.cat].color; };
 // Foto-Fragen: Bild zeigen; die Beschreibung (die das Jahr verraten könnte) erst nach der Auflösung
+// Fotos: vorladen, Ladeanzeige, bei Fehler automatisch neu versuchen, danach Knopf zum erneuten Laden
+const preloaded = new Map();
+function preloadPhoto(src) { if (!src || preloaded.has(src)) return; const i = new Image(); i.decoding = 'async'; i.src = src; preloaded.set(src, i); }
 function setPhoto(fig, q) {
   fig.hidden = !q.img;
   if (!q.img) return;
   const img = fig.querySelector('img');
-  if (img.getAttribute('src') !== q.img) { img.src = q.img; img.alt = t('photo.alt'); }
   fig.querySelector('figcaption').textContent = t('photo.credit', { c: (LANG === 'en' && q.credit_en) || q.credit || '' });
+  if (img.dataset.want === q.img && img.dataset.state === 'ok') return;
+  img.dataset.want = q.img; img.dataset.tries = '0';
+  loadPhoto(fig, img, q.img);
 }
+function loadPhoto(fig, img, src) {
+  fig.classList.add('loading'); fig.classList.remove('failed');
+  img.dataset.state = 'loading';
+  img.onload = () => { if (img.dataset.want !== src) return; img.dataset.state = 'ok'; fig.classList.remove('loading', 'failed'); };
+  img.onerror = () => {
+    if (img.dataset.want !== src) return;
+    const n = Number(img.dataset.tries) + 1; img.dataset.tries = String(n);
+    if (n <= 2) setTimeout(() => { if (img.dataset.want === src) img.src = src + (src.includes('?') ? '&' : '?') + 'r=' + Date.now(); }, 600 * n);
+    else { img.dataset.state = 'failed'; fig.classList.remove('loading'); fig.classList.add('failed'); }
+  };
+  img.alt = t('photo.alt');
+  img.src = src;
+}
+window.__setPhotoTest = q => setPhoto(document.querySelector('#play-photo'), q);
+document.addEventListener('click', e => {
+  const b = e.target.closest('.photo-retry'); if (!b) return;
+  const fig = b.closest('.photo'), img = fig.querySelector('img');
+  img.dataset.tries = '0'; loadPhoto(fig, img, img.dataset.want);
+});
 
 // ---------------- Spielerdaten ----------------
 function pid() { let p = store.get('pid'); if (!p) { p = (crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36)); store.set('pid', p); } return p; }
@@ -338,6 +362,7 @@ function renderHome() {
   $('#daily-theme').textContent = plan.kind === 'theme' ? t('daily.theme.' + plan.theme) : plan.keys?.includes('photo') ? t('daily.photo') : '';
   $('#daily-theme').hidden = !$('#daily-theme').textContent;
   $('#archive-btn').hidden = dayIndex(d) < 1;
+  dailyQuestions(d).forEach(q => setTimeout(() => preloadPhoto(q.img), 1500));
   $('#daily-cats').innerHTML = dailyQuestions(d).map((q, i) => { const a = ds?.answers?.[i]; return `<li><span class="ci" style="background:${CATS[q.cat].color}">${catIcon(q.cat)}</span>${esc(catText(q.cat, CATS[q.cat].label))}${a ? `<small>${a.pts > 0 ? '+' : ''}${nf(a.pts, 0)}</small>` : ''}</li>`; }).join('');
   const st = streak(); $('#streak').textContent = st > 1 ? t('daily.streak', { n: st }) : '';
   if (!demoTape) {
@@ -380,13 +405,24 @@ function startDaily(d = today()) {
   solo.ds = store.get('daily.' + d) || { answers: [], joker: false };
   if (solo.ds.answers.length >= 5) return showEnd();
   solo.idx = solo.ds.answers.length; solo.score = sumPts(solo.ds.answers);
+  solo.qs.forEach(q => preloadPhoto(q.img));
   show('play'); loadQ();
 }
 function startTraining() { solo.mode = 'train'; solo.score = 0; solo.trainHist = []; solo.idx = 0; show('play'); loadQ(); }
+// Training: Fragen, die schon dran waren, werden dauerhaft gemerkt und erst wiederholt, wenn alle anderen durch sind
+function pickTrainQ() {
+  const all = [...QUESTIONS, ...COMMUNITY].filter(q => !q.off);
+  let seen = new Set(store.get('trainSeen', []));
+  let pool = all.filter(q => !seen.has(q.id) && !solo.recent.includes(q.id));
+  if (!pool.length) { store.set('trainSeen', []); seen = new Set(); pool = all.filter(q => !solo.recent.includes(q.id)); }
+  return pool[Math.floor(Math.random() * pool.length)];
+}
 function nextTrainQ() {
-  const pool = [...QUESTIONS, ...COMMUNITY].filter(q => !q.off && !solo.recent.includes(q.id));
-  const q = pool[Math.floor(Math.random() * pool.length)];
-  solo.recent = [...solo.recent, q.id].slice(-120);
+  const q = solo.nextTrain && !store.get('trainSeen', []).includes(solo.nextTrain.id) ? solo.nextTrain : pickTrainQ();
+  solo.recent = [...solo.recent, q.id].slice(-30);
+  const seen = store.get('trainSeen', []); seen.push(q.id); store.set('trainSeen', seen.slice(-2000));
+  solo.nextTrain = pickTrainQ();
+  preloadPhoto(solo.nextTrain?.img);
   return q;
 }
 function loadQ() {

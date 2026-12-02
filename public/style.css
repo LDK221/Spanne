@@ -377,3 +377,13 @@ textarea{resize:vertical}
 @keyframes ring{0%{transform:scale(.3);opacity:1}100%{transform:scale(1.6);opacity:0}}
 @media (prefers-reduced-motion:reduce){.tape.great .needle span,.tape.great .needle::after{animation:none}}
 @media (max-width:760px){.daily-hero{grid-template-columns:minmax(0,1fr)}}
+
+/* Foto: Ladeanzeige und Fehler */
+.pwrap{position:relative;min-height:180px;background:#111;border-radius:10px;display:grid;place-items:center}
+.pwrap img{grid-area:1/1}
+.pload,.pfail{grid-area:1/1;color:#ddd;font-weight:600;text-align:center;padding:16px;display:none}
+.photo.loading .pload{display:block}
+.photo.loading img{opacity:0}
+.photo.failed .pfail{display:block}
+.photo.failed img{display:none}
+.pfail .btn{margin-top:8px;background:#ffd400;color:#111;border-color:#111}

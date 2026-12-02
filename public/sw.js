@@ -1,8 +1,8 @@
 // Service Worker für Spanne: macht die Seite schneller und offline spielbar und zeigt die tägliche Erinnerung an.
 // Programmcode und Seite: erst Netz (damit Updates sofort ankommen), offline aus dem Zwischenspeicher.
 // Schriften, Fotos und Symbole: aus dem Zwischenspeicher, weil sie sich nicht ändern.
-const CACHE = 'spanne-v2';
-const CORE = ['/', '/style.css', '/fonts.css', '/app.js', '/questions.js', '/questions_w5.js', '/i18n.js', '/photos.js', '/icon-192.png', '/manifest.webmanifest'];
+const CACHE = 'spanne-v3';
+const CORE = ['/', '/style.css', '/fonts.css', '/app.js', '/questions.js', '/questions_w5.js', '/questions_w7.js', '/i18n.js', '/photos.js', '/icon-192.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).catch(() => {}).then(() => self.skipWaiting()));
@@ -16,7 +16,8 @@ self.addEventListener('fetch', e => {
   if (url.pathname.startsWith('/api/') || url.pathname === '/ws' || url.pathname.startsWith('/admin')) return;
   const immutable = /\.(woff2|jpg|jpeg|png|webp)$/.test(url.pathname);
   if (immutable) {
-    e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return res; })));
+    const net = () => fetch(req).then(res => { if (res.ok && res.status === 200 && res.type === 'basic') { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return res; });
+    e.respondWith(caches.match(req).then(hit => hit || net().catch(() => new Promise(r => setTimeout(r, 800)).then(net))));
     return;
   }
   const key = req.mode === 'navigate' && url.pathname === '/' ? '/' : req;

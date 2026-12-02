@@ -196,6 +196,32 @@ const get = (p, h = {}) => fetch(U + p, { headers: h }).then(async r => [r.statu
       await a.click('#qc-view'); await a.waitForTimeout(600);
       assert.ok(!(await a.isHidden('#qz-own')), 'Ersteller sieht Hinweis'); assert.match(await a.textContent('#qz-board'), /Cousine/);
     });
+    await step('Foto lädt nach Fehlern neu, sonst Knopf zum erneuten Laden', async () => {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'de-DE', serviceWorkers: 'block' });
+      const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
+      let n = 0; await p.route('**/photos/**', r => (++n <= 2 ? r.abort() : r.continue()));
+      const foto = Q.QUESTIONS.find(q => q.img);
+      await p.goto(U); await p.waitForTimeout(700);
+      await p.evaluate(src => { const f = document.querySelector('#play-photo'); f.hidden = false; document.querySelector('#v-play').hidden = false; }, foto.img);
+      await p.evaluate(q => window.__setPhotoTest?.(q), foto);
+      await p.unroute('**/photos/**');
+      let fails = 0; await p.route('**/photos/**', r => { fails++; return r.abort(); });
+      await p.evaluate(q => window.__setPhotoTest?.({ ...q, img: q.img.replace('.jpg', '-x.jpg') }), foto);
+      await p.waitForTimeout(3000);
+      assert.ok(await p.isVisible('#play-photo .photo-retry'), 'Knopf „Nochmal laden“ erscheint');
+      assert.ok(fails >= 3, 'mehrere Ladeversuche');
+      await ctx.close();
+    });
+    await step('Training wiederholt nach Neuladen keine Fragen', async () => {
+      const p = await page({ locale: 'de-DE' }); await p.goto(U); await p.waitForTimeout(700);
+      const seen = [];
+      for (let round = 0; round < 2; round++) {
+        await p.click('#train-btn');
+        for (let i = 0; i < 25; i++) { seen.push(await p.textContent('#play-q')); await p.click('#lock-btn'); await p.click('#next-btn'); }
+        await p.reload(); await p.waitForTimeout(700);
+      }
+      assert.equal(new Set(seen).size, seen.length, 'doppelte Fragen im Training');
+    });
     await step('Admin-Seite mit Passwort', async () => {
       const p = await page(); await p.goto(U + 'admin'); await p.fill('#token', TOKEN); await p.click('#login-form button'); await p.waitForTimeout(800);
       assert.match(await p.textContent('#kpis'), /Spielende heute/);
