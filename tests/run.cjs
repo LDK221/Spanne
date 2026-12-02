@@ -233,7 +233,7 @@ const get = (p, h = {}) => fetch(U + p, { headers: h }).then(async r => [r.statu
       const seen = [];
       for (let round = 0; round < 2; round++) {
         await p.click('#train-btn'); await p.click('#tr-start');
-        for (let i = 0; i < 25; i++) { seen.push(await p.textContent('#play-q')); await p.click('#lock-btn'); await p.click('#next-btn'); }
+        for (let i = 0; i < 25; i++) { seen.push(await p.textContent('#play-q') + ((await p.isVisible('#play-photo')) ? ' ' + String(await p.getAttribute('#play-photo img', 'src')).split('?')[0] : '')); await p.click('#lock-btn'); await p.click('#next-btn'); }
         await p.reload(); await p.waitForTimeout(700);
       }
       assert.equal(new Set(seen).size, seen.length, 'doppelte Fragen im Training');
