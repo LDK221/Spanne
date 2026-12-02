@@ -387,3 +387,37 @@ textarea{resize:vertical}
 .photo.failed .pfail{display:block}
 .photo.failed img{display:none}
 .pfail .btn{margin-top:8px;background:#ffd400;color:#111;border-color:#111}
+
+/* Zeitstrahl */
+.zeit-card{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;background:#111;color:#fff;border-radius:18px;padding:18px 22px;margin-top:12px}
+.zeit-card .pill{background:var(--tape);color:#111}
+.zeit-card h3{font-size:28px;margin:8px 0 2px;color:#fff}
+.zeit-card .muted{color:#bbb;margin:0}
+.zeit-card .btn{background:var(--tape);color:#111;border-color:var(--tape)}
+.zs-list{list-style:none;padding:0;margin:14px 0;display:grid;gap:8px;touch-action:pan-y}
+.zs-item{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:10px 12px;user-select:none;-webkit-user-select:none}
+.zs-item.dragging{opacity:.85;border-color:var(--ink);box-shadow:0 8px 18px rgba(0,0,0,.18);position:relative;z-index:2}
+.zs-handle{cursor:grab;touch-action:none;font-size:22px;line-height:1;color:var(--muted);padding:6px 4px;background:none;border:0}
+.zs-pos{font:800 22px "Barlow Condensed",sans-serif;min-width:1.3em;text-align:center}
+.zs-text{font-weight:600}
+.zs-btns{display:flex;gap:4px}
+.zs-btns .nud{width:40px;height:40px;font-size:18px}
+.zs-item .yr{font:800 22px "Barlow Condensed",sans-serif;white-space:nowrap}
+.zs-item.m2{border-color:var(--green);background:color-mix(in srgb,var(--green) 12%,var(--panel))}
+.zs-item.m1{border-color:#e0b800;background:color-mix(in srgb,var(--tape) 18%,var(--panel))}
+.zs-item.m0{border-color:var(--red);background:color-mix(in srgb,var(--red) 10%,var(--panel))}
+.zs-tape{position:relative;height:130px;margin:10px 0 18px}
+.zs-tape .bar{position:absolute;left:0;right:0;top:44px;height:28px;background:var(--tape);border-radius:6px}
+.zs-tape .pt{position:absolute;top:30px;width:0}
+.zs-tape .pt i{position:absolute;left:-2px;top:6px;width:4px;height:44px;background:#111}
+.zs-tape .pt b{position:absolute;left:50%;transform:translateX(-50%);width:26px;height:26px;border-radius:50%;background:#111;color:#ffd400;display:grid;place-items:center;font:800 15px "Barlow Condensed",sans-serif}
+.zs-tape .pt.up b{top:-22px}.zs-tape .pt.dn b{top:52px}
+.zs-tape .lab{position:absolute;top:112px;font:700 14px Barlow,sans-serif;color:var(--muted);white-space:nowrap}
+/* Training-Auswahl */
+.tr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin:12px 0 16px}
+.tr-cat{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:10px;align-items:center;text-align:left;border:2px solid var(--line);background:var(--bg);border-radius:14px;padding:10px 12px;opacity:.55}
+.tr-cat .ci{grid-row:span 2;width:36px;height:36px;border-radius:9px;display:grid;place-items:center;color:#fff}
+.tr-cat .ci svg{width:20px;height:20px}
+.tr-cat b{font-size:16px}
+.tr-cat span.n{font-size:13px;color:var(--muted)}
+.tr-cat[aria-pressed=true]{opacity:1;border-color:var(--ink)}

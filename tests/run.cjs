@@ -70,6 +70,22 @@ const get = (p, h = {}) => fetch(U + p, { headers: h }).then(async r => [r.statu
     const [s, b] = await post('api/score', { date: d, pid: 'test-pid-anna', name: 'Anna', grid: 'x', answers: answers(1), score: 999999 });
     assert.equal(s, 200); assert.equal(b.count, 1); assert.ok(b.top[0].score > 2000 && b.top[0].score <= 5000, 'Punkte ' + b.top[0].score);
   });
+  await step('Zeitstrahl: 6 Ereignisse, verschiedene Jahre, keine Tagesfrage doppelt', () => {
+    for (let i = 0; i < 120; i++) {
+      const d = new Date(Date.UTC(2026, 11, 2 + i)).toISOString().slice(0, 10), ev = Q.timelineEvents(d);
+      assert.equal(ev.length, 6, d); assert.ok(ev.every(q => q.unit === 'year'));
+      const ys = ev.map(q => q.a).sort((a, b) => a - b); for (let k = 1; k < 6; k++) assert.ok(ys[k] - ys[k - 1] >= 3, d);
+      const daily = new Set(Q.dailyQuestions(d).map(q => q.id)); assert.ok(ev.every(q => !daily.has(q.id)));
+      assert.ok(Q.timelineScore(ev, ev.map(q => q.id)).score < 1000, 'Start ist schon gelöst');
+    }
+  });
+  await step('Zeitstrahl: Server rechnet nach, Unsinn wird abgelehnt', async () => {
+    const d = today(), ev = Q.timelineEvents(d), right = [...ev].sort((a, b) => a.a - b.a).map(q => q.id);
+    let [st, b] = await post('api/zeit', { date: d, pid: 'p_zeittest1', name: 'Zeit', order: right });
+    assert.equal(st, 200); assert.equal(b.top.find(e => e.me).score, 1000);
+    [st] = await post('api/zeit', { date: d, pid: 'p_zeittest2', name: 'X', order: [right[0], right[0], ...right.slice(2)] }); assert.equal(st, 400);
+    [st, b] = await post('api/zeit', { date: d, pid: 'p_zeittest3', name: 'Rück', order: [...right].reverse() }); assert.equal(b.top.find(e => e.me).score, 0);
+  });
   await step('manipuliertes Ergebnis wird abgelehnt', async () => {
     const bad = answers(1); bad[0].id = 99999;
     const [s] = await post('api/score', { date: d, pid: 'test-pid-evil', name: 'X', answers: bad }); assert.equal(s, 400);
@@ -216,11 +232,32 @@ const get = (p, h = {}) => fetch(U + p, { headers: h }).then(async r => [r.statu
       const p = await page({ locale: 'de-DE' }); await p.goto(U); await p.waitForTimeout(700);
       const seen = [];
       for (let round = 0; round < 2; round++) {
-        await p.click('#train-btn');
+        await p.click('#train-btn'); await p.click('#tr-start');
         for (let i = 0; i < 25; i++) { seen.push(await p.textContent('#play-q')); await p.click('#lock-btn'); await p.click('#next-btn'); }
         await p.reload(); await p.waitForTimeout(700);
       }
       assert.equal(new Set(seen).size, seen.length, 'doppelte Fragen im Training');
+    });
+    await step('Training: nur gewählte Kategorien, Auswahl bleibt gespeichert', async () => {
+      const p = await page({ locale: 'de-DE' }); await p.goto(U); await p.waitForTimeout(700);
+      await p.click('#train-btn'); await p.click('#tr-none'); await p.click('#tr-start');
+      assert.match(await p.textContent('#tr-err'), /mindestens/);
+      await p.click('#tr-grid [data-c="wann"]'); await p.click('#tr-start');
+      for (let i = 0; i < 6; i++) { assert.match(await p.textContent('#play-cat'), /Wann/); await p.click('#lock-btn'); await p.click('#next-btn'); }
+      await p.reload(); await p.waitForTimeout(700); await p.click('#train-btn');
+      assert.equal(await p.getAttribute('#tr-grid [data-c="wann"]', 'aria-pressed'), 'true');
+      assert.equal(await p.getAttribute('#tr-grid [data-c="weit"]', 'aria-pressed'), 'false');
+    });
+    await step('Zeitstrahl: sortieren, festlegen, Ergebnis und Bestenliste', async () => {
+      const p = await page({ locale: 'de-DE' }); await p.goto(U); await p.waitForTimeout(700);
+      await p.click('#zeit-btn'); assert.equal(await p.locator('#zs-list .zs-item').count(), 6);
+      await p.click('#zs-list .zs-item:nth-child(2) [data-mv="-1"]');
+      await p.click('#zs-lock'); await p.waitForTimeout(1200);
+      assert.equal((await p.textContent('#zs-grid')).length > 0, true);
+      assert.equal(await p.locator('#zs-tape .pt').count(), 6);
+      assert.match(await p.textContent('#zs-board'), /\d/);
+      await p.click('#v-zeit [data-go="home"]'); assert.match(await p.textContent('#zeit-title'), /Punkte/);
+      await p.reload(); await p.waitForTimeout(700); await p.click('#zeit-btn'); assert.equal(await p.isVisible('#zs-lock'), false);
     });
     await step('Admin-Seite mit Passwort', async () => {
       const p = await page(); await p.goto(U + 'admin'); await p.fill('#token', TOKEN); await p.click('#login-form button'); await p.waitForTimeout(800);

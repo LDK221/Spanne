@@ -1,4 +1,4 @@
-import { QUESTIONS, CATS, CAT_ORDER, CAT_ORDER2, HAS_PHOTOS, dailyQuestions, dailyPlan, dayIndex, toPos, fromPos, roundVal, scoreRange, potential } from './questions.js';
+import { QUESTIONS, CATS, CAT_ORDER, CAT_ORDER2, HAS_PHOTOS, timelineEvents, timelineScore, zeitNo, ZEIT_START, dailyQuestions, dailyPlan, dayIndex, toPos, fromPos, roundVal, scoreRange, potential } from './questions.js';
 import { t, LANG, LOCALE, setLang, unitText, catText, applyStatic } from './i18n.js';
 
 const $ = s => document.querySelector(s);
@@ -317,6 +317,8 @@ function show(v) {
   if (v === 'mp') renderMpEntry();
   if (v === 'leagues') renderLeagues();
   if (v === 'submit') renderSubmit();
+  if (v === 'trainsetup') renderTrainSetup();
+  if (v === 'zeit') renderZeit();
   if (v === 'qcreate') renderQuizCreate();
   if (prevView === 'quiz' && v !== 'quiz' && v !== 'play' && location.hash.startsWith('#quiz-')) history.replaceState(null, '', location.pathname);
   if (v === 'profile') renderPush();
@@ -362,6 +364,12 @@ function renderHome() {
   $('#daily-theme').textContent = plan.kind === 'theme' ? t('daily.theme.' + plan.theme) : plan.keys?.includes('photo') ? t('daily.photo') : '';
   $('#daily-theme').hidden = !$('#daily-theme').textContent;
   $('#archive-btn').hidden = dayIndex(d) < 1;
+  { const zs = store.get('zeit.' + d), zno = zeitNo(d);
+    $('#zeit-card').hidden = d < ZEIT_START;
+    $('#zeit-no').textContent = '#' + zno;
+    $('#zeit-title').textContent = zs ? t('zs.points', { n: nf(zs.score, 0) }) : t('zs.fresh');
+    $('#zeit-sub').textContent = zs ? zs.grid : t('zs.sub');
+    $('#zeit-btn').textContent = zs ? t('zs.result') : t('zs.play'); }
   dailyQuestions(d).forEach(q => setTimeout(() => preloadPhoto(q.img), 1500));
   $('#daily-cats').innerHTML = dailyQuestions(d).map((q, i) => { const a = ds?.answers?.[i]; return `<li><span class="ci" style="background:${CATS[q.cat].color}">${catIcon(q.cat)}</span>${esc(catText(q.cat, CATS[q.cat].label))}${a ? `<small>${a.pts > 0 ? '+' : ''}${nf(a.pts, 0)}</small>` : ''}</li>`; }).join('');
   const st = streak(); $('#streak').textContent = st > 1 ? t('daily.streak', { n: st }) : '';
@@ -387,9 +395,10 @@ function renderHome() {
   $('#my-quizzes').innerHTML = mq.length ? `<li class="muted small">${esc(t('qz.mine'))}</li>` + mq.slice(0, 6).map(z => `<li><a href="#quiz-${esc(z.code)}" data-quiz="${esc(z.code)}">${esc(z.title)}</a><span class="muted">${z.own ? '★' : esc(z.score != null ? nf(z.score, 0) : '')}</span></li>`).join('') : '';
 }
 $('#daily-btn').onclick = () => startDaily();
+$('#zeit-btn').onclick = () => show('zeit');
 $('#archive-btn').onclick = () => show('archive');
-$('#train-btn').onclick = () => startTraining();
-$('#end-train').onclick = () => startTraining();
+$('#train-btn').onclick = () => show('trainsetup');
+$('#end-train').onclick = () => show('trainsetup');
 $('#home-quick').onclick = () => { if (getName()) mpConnect({ t: 'quick', name: getName(), pid: pid() }); else { show('mp'); $('#mp-err').textContent = t('mp.needName'); $('#mp-name').focus(); } };
 document.addEventListener('click', e => { const a = e.target.closest('[data-group]'); if (a) { e.preventDefault(); openGroup(a.dataset.group); } });
 document.addEventListener('click', e => { const a = e.target.closest('[data-quiz]'); if (a) { e.preventDefault(); openQuiz(a.dataset.quiz); } });
@@ -411,7 +420,9 @@ function startDaily(d = today()) {
 function startTraining() { solo.mode = 'train'; solo.score = 0; solo.trainHist = []; solo.idx = 0; show('play'); loadQ(); }
 // Training: Fragen, die schon dran waren, werden dauerhaft gemerkt und erst wiederholt, wenn alle anderen durch sind
 function pickTrainQ() {
-  const all = [...QUESTIONS, ...COMMUNITY].filter(q => !q.off);
+  const off = new Set(store.get('trainOff', []));
+  let all = [...QUESTIONS, ...COMMUNITY].filter(q => !q.off && !off.has(q.img ? 'foto' : q.cat));
+  if (!all.length) all = [...QUESTIONS, ...COMMUNITY].filter(q => !q.off);
   let seen = new Set(store.get('trainSeen', []));
   let pool = all.filter(q => !seen.has(q.id) && !solo.recent.includes(q.id));
   if (!pool.length) { store.set('trainSeen', []); seen = new Set(); pool = all.filter(q => !solo.recent.includes(q.id)); }
@@ -909,6 +920,113 @@ $('#forget-btn').onclick = async () => {
     store.set('groups', []); Object.keys(localStorage).filter(k => k.startsWith('spanne.sent.')).forEach(k => localStorage.removeItem(k));
     $('#reset-msg').textContent = t('pr.forgetDone'); renderPush();
   } catch { $('#reset-msg').textContent = t('pr.forgetErr'); }
+};
+
+// ---------------- Training: Kategorien wählen ----------------
+const TRAIN_CATS = () => [...CAT_ORDER2, 'foto'].filter(c => QUESTIONS.some(q => (q.img ? 'foto' : q.cat) === c));
+function renderTrainSetup() {
+  const off = new Set(store.get('trainOff', []));
+  $('#tr-grid').innerHTML = TRAIN_CATS().map(c => {
+    const n = QUESTIONS.filter(q => (q.img ? 'foto' : q.cat) === c && !q.off).length;
+    return `<button class="tr-cat" data-c="${c}" aria-pressed="${!off.has(c)}"><span class="ci" style="background:${CATS[c].color}">${catIcon(c)}</span><b>${esc(catText(c, CATS[c].label))}</b><span class="n">${esc(t('tr.count', { n }))}</span></button>`;
+  }).join('');
+  $('#tr-err').textContent = '';
+}
+const saveTrainOff = () => store.set('trainOff', $$('#tr-grid .tr-cat').filter(b => b.getAttribute('aria-pressed') === 'false').map(b => b.dataset.c));
+$('#tr-grid').addEventListener('click', e => { const b = e.target.closest('.tr-cat'); if (!b) return; b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); saveTrainOff(); $('#tr-err').textContent = ''; });
+$('#tr-all').onclick = () => { $$('#tr-grid .tr-cat').forEach(b => b.setAttribute('aria-pressed', 'true')); saveTrainOff(); };
+$('#tr-none').onclick = () => { $$('#tr-grid .tr-cat').forEach(b => b.setAttribute('aria-pressed', 'false')); saveTrainOff(); };
+$('#tr-start').onclick = () => {
+  if (!$$('#tr-grid .tr-cat').some(b => b.getAttribute('aria-pressed') === 'true')) { $('#tr-err').textContent = t('tr.empty'); return; }
+  solo.nextTrain = null; startTraining();
+};
+
+// ---------------- Zeitstrahl ----------------
+const zs = { date: null, events: [], order: [] };
+function renderZeit() {
+  const d = today(); zs.date = d; zs.events = timelineEvents(d);
+  $('#zs-no').textContent = '#' + zeitNo(d);
+  const saved = store.get('zeit.' + d);
+  zs.order = saved?.order || zs.events.map(q => q.id);
+  if (saved) return showZeitResult(saved, false);
+  $('#zs-howto').hidden = false; $('#zs-controls').hidden = false; $('#zs-res').hidden = true; $('#zs-head').hidden = true;
+  drawZeitList();
+}
+const zsById = id => zs.events.find(q => q.id === id);
+function drawZeitList(marks) {
+  $('#zs-list').innerHTML = zs.order.map((id, i) => {
+    const q = zsById(id);
+    const tail = marks ? `<span class="yr">${esc(fmtVal(q, q.a))}</span>` : `<span class="zs-btns"><button class="nud" data-mv="-1" aria-label="${esc(t('zs.up'))}"${i === 0 ? ' disabled' : ''}>↑</button><button class="nud" data-mv="1" aria-label="${esc(t('zs.down'))}"${i === zs.order.length - 1 ? ' disabled' : ''}>↓</button></span>`;
+    return `<li class="zs-item${marks ? ' m' + marks[i] : ''}" data-id="${id}">${marks ? '<span></span>' : `<button class="zs-handle" aria-label="${esc(t('zs.drag'))}">⠿</button>`}<span class="zs-pos">${i + 1}</span><span class="zs-text">${esc(qText(q))}</span>${tail}</li>`;
+  }).join('');
+}
+$('#zs-list').addEventListener('click', e => {
+  const b = e.target.closest('[data-mv]'); if (!b) return;
+  const id = Number(b.closest('.zs-item').dataset.id), i = zs.order.indexOf(id), j = i + Number(b.dataset.mv);
+  if (j < 0 || j >= zs.order.length) return;
+  [zs.order[i], zs.order[j]] = [zs.order[j], zs.order[i]]; drawZeitList();
+  $(`#zs-list [data-id="${id}"] [data-mv="${b.dataset.mv}"]`)?.focus();
+});
+// Ziehen am Griff (Maus und Finger)
+let zsDrag = null;
+$('#zs-list').addEventListener('pointerdown', e => {
+  const h = e.target.closest('.zs-handle'); if (!h) return;
+  e.preventDefault(); const li = h.closest('.zs-item');
+  zsDrag = { li, id: Number(li.dataset.id), y0: e.clientY }; li.classList.add('dragging'); h.setPointerCapture(e.pointerId);
+});
+$('#zs-list').addEventListener('pointermove', e => {
+  if (!zsDrag) return;
+  const { li } = zsDrag; li.style.transform = `translateY(${e.clientY - zsDrag.y0}px)`;
+  const items = $$('#zs-list .zs-item').filter(x => x !== li);
+  const mid = e.clientY; let idx = items.findIndex(x => { const r = x.getBoundingClientRect(); return mid < r.top + r.height / 2; });
+  if (idx < 0) idx = items.length;
+  const cur = zs.order.indexOf(zsDrag.id);
+  if (idx !== cur) {
+    zs.order.splice(cur, 1); zs.order.splice(idx, 0, zsDrag.id);
+    const before = li.getBoundingClientRect().top; drawZeitList();
+    zsDrag.li = $(`#zs-list [data-id="${zsDrag.id}"]`); zsDrag.li.classList.add('dragging');
+    zsDrag.y0 += zsDrag.li.getBoundingClientRect().top - before; zsDrag.li.style.transform = `translateY(${e.clientY - zsDrag.y0}px)`;
+  }
+});
+const zsEnd = () => { if (!zsDrag) return; zsDrag.li.style.transform = ''; zsDrag = null; drawZeitList(); };
+$('#zs-list').addEventListener('pointerup', zsEnd); $('#zs-list').addEventListener('pointercancel', zsEnd);
+$('#zs-lock').onclick = async () => {
+  const r = timelineScore(zs.events, zs.order); if (!r) return;
+  const res = { order: [...zs.order], score: r.score, marks: r.marks, grid: r.marks.map(m => ['🟥', '🟨', '🟩'][m]).join('') };
+  store.set('zeit.' + zs.date, res);
+  showZeitResult(res, true);
+  if (API) { try { const b = await api('api/zeit', { date: zs.date, pid: pid(), name: getName() || 'Anonym', order: res.order }); renderZeitBoard(b); } catch {} }
+};
+function showZeitResult(res, fresh) {
+  zs.order = res.order;
+  $('#zs-howto').hidden = true; $('#zs-controls').hidden = true; $('#zs-res').hidden = false; $('#zs-head').hidden = false;
+  if (fresh) scrollTo({ top: 0, behavior: 'smooth' });
+  drawZeitList(res.marks);
+  if (fresh) countUp($('#zs-score'), res.score, { ms: 900 }); else $('#zs-score').textContent = nf(res.score, 0);
+  $('#zs-grid').textContent = res.grid;
+  const ok = res.marks.filter(m => m === 2).length;
+  $('#zs-verdict').textContent = res.score === 1000 ? t('zs.v3') : res.score >= 860 ? t('zs.v2') : res.score >= 600 ? t('zs.v1') : t('zs.v0');
+  $('#zs-msg').textContent = '';
+  // Ereignisse auf dem Maßband
+  const ev = [...zs.events].sort((a, b) => a.a - b.a), lo = ev[0].a, hi = ev.at(-1).a, span = Math.max(1, hi - lo);
+  const pos = y => 4 + 92 * (y - lo) / span;
+  $('#zs-tape').innerHTML = '<div class="bar"></div>' + ev.map((q, i) => `<div class="pt ${i % 2 ? 'dn' : 'up'}" style="left:${pos(q.a)}%" title="${esc(qText(q))}"><i></i><b>${zs.order.indexOf(q.id) + 1}</b></div>`).join('') +
+    `<span class="lab" style="left:0">${esc(fmtVal(ev[0], lo))}</span><span class="lab r" style="right:0">${esc(fmtVal(ev.at(-1), hi))}</span>`;
+  const tick = () => { const n = new Date(), m = new Date(n); m.setHours(24, 0, 0, 0); const s = Math.max(0, Math.floor((m - n) / 1000)); $('#zs-count').textContent = `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; };
+  tick(); clearInterval(zs.timer); zs.timer = setInterval(() => { if (current !== 'zeit') return clearInterval(zs.timer); tick(); }, 1000);
+  $('#zs-board-wrap').hidden = !API;
+  if (API && !fresh) api(`api/zeit?date=${zs.date}&pid=${encodeURIComponent(pid())}`).then(renderZeitBoard).catch(() => {});
+  if (fresh) checkBadges();
+}
+function renderZeitBoard(b) {
+  $('#zs-board').innerHTML = b.top.slice(0, 20).map(e => `<li class="${e.me ? 'me' : ''}"><span>${esc(e.name)}</span><span class="g">${esc(e.grid || '')}</span><span class="s">${nf(e.score, 0)}</span></li>`).join('') || `<li><span class="muted">${esc(t('board.empty'))}</span></li>`;
+}
+$('#zs-share').onclick = async () => {
+  const res = store.get('zeit.' + zs.date); if (!res) return;
+  const url = /^https?:$/.test(location.protocol) ? '\n' + location.origin + location.pathname : '';
+  const text = `${t('zs.shareText', { no: zeitNo(zs.date), s: nf(res.score, 0) })}\n${res.grid}${url}`;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ text }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); $('#zs-msg').textContent = t('end.copied'); } catch { $('#zs-msg').textContent = text; }
 };
 
 // ---------------- Eigenes Quiz ----------------

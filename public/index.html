@@ -40,6 +40,11 @@
       <ol class="dh-cats" id="daily-cats" aria-label="Heute"></ol>
     </article>
 
+    <article class="zeit-card" id="zeit-card">
+      <div><span class="pill"><span data-i18n="zs.pill"></span> <b id="zeit-no"></b></span><h3 id="zeit-title"></h3><p class="muted" id="zeit-sub"></p></div>
+      <button class="btn big" id="zeit-btn"></button>
+    </article>
+
     <div class="row archive-row"><button class="link" id="archive-btn" data-i18n="home.archive" hidden></button></div>
 
     <div class="cards">
@@ -262,6 +267,34 @@
       <ol class="recap" id="qz-recap"></ol>
     </div>
     <div class="row"><button class="btn" id="qz-share" data-i18n="qz.share"></button><button class="btn" data-go="qcreate" data-i18n="qz.newOwn"></button><span class="small" id="qz-msg"></span></div>
+  </section>
+
+  <!-- ============ ZEITSTRAHL ============ -->
+  <section id="v-zeit" class="view band" hidden>
+    <div class="playbar"><button class="link" data-go="home" data-i18n="play.back"></button><span class="pill"><span data-i18n="zs.pill"></span> <b id="zs-no"></b></span><span></span></div>
+    <p id="zs-howto" data-i18n="zs.howto"></p>
+    <div class="end-top" id="zs-head" hidden>
+      <div><div class="bignum" id="zs-score">0</div><div class="grid-emoji" id="zs-grid"></div><p class="muted" id="zs-verdict"></p></div>
+      <div class="end-actions"><button class="btn primary big" id="zs-share" data-i18n="end.share"></button><p class="muted small" id="zs-msg"></p><p class="muted"><span data-i18n="zs.next"></span> <b id="zs-count"></b></p></div>
+    </div>
+    <ol class="zs-list" id="zs-list"></ol>
+    <div class="controls" id="zs-controls"><button class="btn primary big" id="zs-lock" data-i18n="zs.lock"></button></div>
+    <div id="zs-res" hidden>
+      <h3 class="sec" data-i18n="zs.tape"></h3>
+      <div class="zs-tape" id="zs-tape"></div>
+      <div class="board-wrap" id="zs-board-wrap" hidden><h3 data-i18n="zs.board"></h3><ol class="board" id="zs-board"></ol></div>
+    </div>
+  </section>
+
+  <!-- ============ TRAINING: KATEGORIEN ============ -->
+  <section id="v-trainsetup" class="view band" hidden>
+    <div class="playbar"><button class="link" data-go="home" data-i18n="play.back"></button><span></span><span></span></div>
+    <h2 class="vtitle" data-i18n="tr.title"></h2>
+    <p class="muted" data-i18n="tr.text"></p>
+    <div class="row tight"><button class="link" id="tr-all" data-i18n="tr.all"></button><button class="link" id="tr-none" data-i18n="tr.none"></button></div>
+    <div class="tr-grid" id="tr-grid"></div>
+    <p class="err" id="tr-err"></p>
+    <button class="btn primary big" id="tr-start" data-i18n="tr.start"></button>
   </section>
 
   <!-- ============ REGELN ============ -->

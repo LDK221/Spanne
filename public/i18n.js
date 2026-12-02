@@ -117,6 +117,12 @@ const DE = {
   'qz.done': 'Dein Quiz ist fertig. Schick den Link an deine Freunde!', 'qz.share': 'Link teilen', 'qz.copied': 'Link kopiert.', 'qz.shareText': 'Spiel mein Spanne-Quiz „{t}“:',
   'qz.by': 'von {n}', 'qz.introText': '{k} Fragen. Setz für jede eine Spanne, je enger, desto mehr Punkte. Daneben gibt es null.', 'qz.play': 'Quiz starten', 'qz.results': 'Ergebnisse', 'qz.nobody': 'Noch hat niemand gespielt. Schick den Link herum!', 'qz.count': '{n} haben gespielt', 'qz.count1': '1 Person hat gespielt',
   'qz.own': 'Das ist dein eigenes Quiz. Du kennst die Antworten schon, deshalb siehst du hier nur die Ergebnisse.', 'qz.notfound': 'Dieses Quiz gibt es nicht.', 'qz.offline': 'Eigene Quizze gehen nur auf der Spanne-Seite mit Server.', 'qz.label': 'Quiz', 'qz.answers': 'Die Fragen und Antworten', 'qz.yourScore': 'Deine Punkte: {s}', 'qz.newOwn': 'Eigenes Quiz erstellen',
+
+  'zs.pill': 'Zeitstrahl', 'zs.fresh': '6 Ereignisse, eine Reihenfolge', 'zs.sub': 'Bring sie in die richtige zeitliche Reihenfolge. Jeden Tag neu.', 'zs.play': 'Zeitstrahl spielen', 'zs.result': 'Ergebnis ansehen', 'zs.points': '{n} Punkte',
+  'zs.howto': 'Bring die Ereignisse in die richtige Reihenfolge: das früheste nach oben. Verschieben mit den Pfeilen oder am Griff ziehen.', 'zs.lock': 'Reihenfolge festlegen', 'zs.up': 'Nach oben', 'zs.down': 'Nach unten', 'zs.drag': 'Ziehen zum Verschieben',
+  'zs.v3': 'Perfekt! Alles in der richtigen Reihenfolge.', 'zs.v2': 'Fast perfekt.', 'zs.v1': 'Ein paar Ereignisse sind durcheinandergeraten.', 'zs.v0': 'Die Zeit hat dich heute ausgetrickst.',
+  'zs.shareText': 'SPANNE Zeitstrahl #{no} · {s} Punkte', 'zs.board': 'Bestenliste Zeitstrahl', 'zs.tape': 'So liegen die Ereignisse auf dem Zeitstrahl', 'zs.yours': 'Deine Reihenfolge', 'zs.next': 'Neuer Zeitstrahl in',
+  'tr.title': 'Training', 'tr.text': 'Wähle, welche Kategorien im Training vorkommen dürfen. Deine Auswahl wird gespeichert.', 'tr.all': 'Alle', 'tr.none': 'Keine', 'tr.start': 'Training starten', 'tr.count': '{n} Fragen', 'tr.empty': 'Wähle mindestens eine Kategorie.', 'tr.change': 'Kategorien',
   'bc': 'v. Chr.', 'bcShort': 'v.', 'k': 'Tsd', 'M': 'Mio', 'B': 'Mrd',
 };
 
@@ -238,11 +244,19 @@ const EN = {
   'qz.done': 'Your quiz is ready. Send the link to your friends!', 'qz.share': 'Share link', 'qz.copied': 'Link copied.', 'qz.shareText': 'Play my Spanne quiz “{t}”:',
   'qz.by': 'by {n}', 'qz.introText': '{k} questions. Set a range for each, the tighter, the more points. Miss and you get zero.', 'qz.play': 'Start quiz', 'qz.results': 'Results', 'qz.nobody': 'Nobody has played yet. Send the link around!', 'qz.count': '{n} have played', 'qz.count1': '1 person has played',
   'qz.own': 'This is your own quiz. You already know the answers, so you can only see the results here.', 'qz.notfound': 'This quiz doesn’t exist.', 'qz.offline': 'Custom quizzes only work on the Spanne site with its server.', 'qz.label': 'Quiz', 'qz.answers': 'Questions and answers', 'qz.yourScore': 'Your points: {s}', 'qz.newOwn': 'Create your own quiz',
+
+  'zs.pill': 'Timeline', 'zs.fresh': '6 events, one order', 'zs.sub': 'Put them in the right chronological order. New every day.', 'zs.play': 'Play timeline', 'zs.result': 'See result', 'zs.points': '{n} points',
+  'zs.howto': 'Put the events in the right order: earliest at the top. Move them with the arrows or drag the handle.', 'zs.lock': 'Lock in order', 'zs.up': 'Move up', 'zs.down': 'Move down', 'zs.drag': 'Drag to move',
+  'zs.v3': 'Perfect! Everything in the right order.', 'zs.v2': 'Almost perfect.', 'zs.v1': 'A few events got mixed up.', 'zs.v0': 'Time tricked you today.',
+  'zs.shareText': 'SPANNE Timeline #{no} · {s} points', 'zs.board': 'Timeline leaderboard', 'zs.tape': 'Where the events sit on the timeline', 'zs.yours': 'Your order', 'zs.next': 'New timeline in',
+  'tr.title': 'Training', 'tr.text': 'Choose which categories can appear in training. Your choice is saved.', 'tr.all': 'All', 'tr.none': 'None', 'tr.start': 'Start training', 'tr.count': '{n} questions', 'tr.empty': 'Choose at least one category.', 'tr.change': 'Categories',
   'bc': 'BC', 'bcShort': 'BC', 'k': 'k', 'M': 'M', 'B': 'B',
 };
 
 // Einheiten und Kategorien auf Englisch
 const UNITS_EN = {
+  'Runden': 'rounds', 'Stufen': 'steps', 'Bahnsteige': 'platforms', 'Überschläge': 'inversions', 'Liter pro m²': 'litres per m²', 'Räume': 'rooms', 'Flüge': 'flights', 'Triebwerke': 'engines', 'Türme': 'towers', 'Mio. Franken': 'million CHF', 'Mio. Kronen': 'million kronor', 'Billionen Mark': 'trillion marks',
+  'Emojis': 'emojis', 'Transistoren': 'transistors', 'Trillionen': 'quintillion', 'Mio. Scoville': 'million Scoville', 'Schläge': 'beats', 'kcal': 'kcal', 'Grad': 'degrees', 'Bilder': 'frames', 'Mio. Yen': 'million yen', 'Mrd. £': 'billion £', 'Tonnen': 'tonnes',
   'Jahre': 'years', 'Monate': 'months', 'Tage': 'days', 'Erdtage': 'Earth days', 'Stunden': 'hours', 'Minuten': 'minutes', 'Sekunden': 'seconds',
   'Mio.': 'million', 'Mrd.': 'billion', 'Mio. km': 'million km', 'Billionen km': 'trillion km', 'Mio. km²': 'million km²', 'Mio. $': 'million $', 'Mrd. $': 'billion $',
   'Mio. €': 'million €', 'Mrd. CHF': 'billion CHF', 'Mio. £': 'million £', 'Mrd. Jahre': 'billion years', 'Mal': 'times', 'Tore': 'goals', 'Titel': 'titles',

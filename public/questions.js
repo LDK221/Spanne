@@ -412,6 +412,7 @@ try { RAW7 = (await import('./questions_w7.js')).RAW7 || []; } catch { RAW7 = []
 // Achte Welle: Jugend und Popkultur (A), Sport und Alltag (B), Wissen und Geschichte (C)
 const load8 = async (f, k) => { try { return (await import(f))[k] || []; } catch { return []; } };
 const RAW8A = await load8('./questions_w8a.js', 'RAW8A'), RAW8B = await load8('./questions_w8b.js', 'RAW8B'), RAW8C = await load8('./questions_w8c.js', 'RAW8C');
+const RAW9D = await load8('./questions_w9d.js', 'RAW9D'), RAW9E = await load8('./questions_w9e.js', 'RAW9E');
 
 // ---------------- Ausgewogene Skalen ----------------
 // Die Antwort liegt je Frage an einer festen, pseudozufälligen Stelle zwischen 15 und 85 % des Maßbands,
@@ -451,7 +452,7 @@ function balance(q) {
   return q;
 }
 
-// Feste Nummernbereiche: Grundfragen 1–334, Fotos ab 1001, fünfte Welle ab 2001, Community-Fragen ab 100001.
+// Feste Nummernbereiche: Grundfragen 1–334, Fotos ab 1001, Wellen ab 2001, 3001, 4001–6001, 7001/8001 (Welle 9), Community-Fragen ab 100001.
 // Neue Fragen und Fotos immer hinten anhängen, dann ändern sich weder Nummern noch bestehende Tagesrätsel.
 export const QUESTIONS = [
   ...[...RAW.map(q => ({ ...q, wave: 1 })), ...RAW2.map(q => ({ ...q, wave: 2 })), ...RAW3.map(q => ({ ...q, wave: 3 }))].map((q, i) => ({ id: i + 1, ...tag(q) })),
@@ -459,6 +460,7 @@ export const QUESTIONS = [
   ...RAW5.map((q, i) => { const { en, ...rest } = q; return { id: 2001 + i, ...rest, q_en: en?.q, f_en: en?.f, wave: 6 }; }),
   ...RAW7.map((q, i) => { const { en, ...rest } = q; return { id: 3001 + i, ...rest, q_en: en?.q, f_en: en?.f, wave: 7 }; }),
   ...[[RAW8A, 4001], [RAW8B, 5001], [RAW8C, 6001]].flatMap(([list, start]) => list.map((q, i) => { const { en, ...rest } = q; return { id: start + i, ...rest, q_en: en?.q, f_en: en?.f, wave: 8 }; })),
+  ...[[RAW9D, 7001], [RAW9E, 8001]].flatMap(([list, start]) => list.map((q, i) => { const { en, ...rest } = q; return { id: start + i, ...rest, q_en: en?.q, f_en: en?.f, wave: 9 }; })),
 ].map(balance);
 
 // ---------- Hilfsfunktionen (Client & Server) ----------
@@ -540,3 +542,35 @@ export function scoreRange(q, lo, hi) {
   return { hit, w, pts };
 }
 export function potential(q, lo, hi) { const w = Math.max(0, toPos(q, hi) - toPos(q, lo)); return Math.round(1000 * Math.pow(1 - Math.min(1, w), 3)); }
+
+// ---------------- Tagesmodus „Zeitstrahl“ ----------------
+// Jeden Tag 6 Ereignisse (Jahresfragen) für alle gleich; man bringt sie in die zeitliche Reihenfolge.
+export const ZEIT_START = '2026-12-02';
+export function zeitNo(dateStr) { return Math.round((Date.parse(dateStr + 'T00:00:00Z') - Date.parse(ZEIT_START + 'T00:00:00Z')) / 864e5) + 1; }
+export function timelineEvents(dateStr) {
+  const r = rng(hashStr('zeit-' + dateStr));
+  const used = new Set(dailyQuestions(dateStr).map(q => q.id));
+  // feste Auswahlmenge (Wellen bis 9), damit spätere neue Fragen bereits gespielte Tage nicht verändern
+  const cand = shuffle(QUESTIONS.filter(q => q.unit === 'year' && !q.img && !q.community && q.wave <= 9 && !used.has(q.id)), r);
+  const pick = [];
+  for (const q of cand) {
+    if (pick.every(p => Math.abs(p.a - q.a) >= 3)) pick.push(q);
+    if (pick.length === 6) break;
+  }
+  // Anzeige-Reihenfolge gemischt, aber nie schon richtig sortiert
+  let shown = shuffle(pick, r);
+  const sorted = [...pick].sort((a, b) => a.a - b.a);
+  if (shown.every((q, i) => q.id === sorted[i].id)) shown = [...shown.slice(1), shown[0]];
+  return shown;
+}
+// Punkte: Anteil der richtig geordneten Paare (max. 1000), dazu je Position grün/gelb/rot
+export function timelineScore(events, orderIds) {
+  const byId = new Map(events.map(q => [q.id, q]));
+  const list = orderIds.map(id => byId.get(id));
+  if (list.length !== events.length || list.some(q => !q) || new Set(orderIds).size !== orderIds.length) return null;
+  let good = 0, total = 0;
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { total++; if (list[i].a <= list[j].a) good++; }
+  const sorted = [...events].sort((a, b) => a.a - b.a).map(q => q.id);
+  const marks = list.map((q, i) => q.id === sorted[i] ? 2 : Math.abs(sorted.indexOf(q.id) - i) === 1 ? 1 : 0);
+  return { score: Math.round(1000 * good / total), marks, perfect: good === total };
+}

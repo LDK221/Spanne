@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { QUESTIONS, CAT_ORDER, scoreRange, shuffle, rng, dailyQuestions } from './public/questions.js';
+import { QUESTIONS, CAT_ORDER, scoreRange, shuffle, rng, dailyQuestions, timelineEvents, timelineScore } from './public/questions.js';
 import { createStore } from './store.js';
 import { createFeatures } from './features.js';
 import { impressum, datenschutz, operator } from './legal.js';
@@ -187,6 +187,22 @@ const server = http.createServer(async (req, res) => {
       if (!isDate(Q('date'))) return sendJson(res, 400, { error: 'date' });
       const v = await groupView(String(Q('code') || '').toUpperCase(), Q('date'), Q('pid'));
       return v ? sendJson(res, 200, v) : sendJson(res, 404, { error: 'group' });
+    }
+    // Tagesmodus Zeitstrahl: eigene Bestenliste (gespeichert unter dem Datum mit vorangestelltem Z)
+    if (P === '/api/zeit' && req.method === 'GET') {
+      if (!isDate(Q('date'))) return sendJson(res, 400, { error: 'date' });
+      return sendJson(res, 200, await leaderboard('Z' + Q('date'), Q('pid')));
+    }
+    if (P === '/api/zeit' && req.method === 'POST') {
+      const b = await readBody(req);
+      if (!isDate(b.date) || !dateNear(b.date)) return sendJson(res, 400, { error: 'date' });
+      if (!isPid(b.pid) || !Array.isArray(b.order)) return sendJson(res, 400, { error: 'input' });
+      const r = timelineScore(timelineEvents(b.date), b.order.map(Number));
+      if (!r) return sendJson(res, 400, { error: 'order' });
+      const nm = cleanName(b.name); await store.setName(b.pid, nm);
+      const grid = r.marks.map(m => ['🟥', '🟨', '🟩'][m]).join('');
+      await store.addScore({ date: 'Z' + b.date, pid: b.pid, name: nm, score: r.score, grid, h: r.marks });
+      return sendJson(res, 200, await leaderboard('Z' + b.date, b.pid));
     }
     if (P === '/api/score' && req.method === 'POST') { const [c, o] = await postScore(await readBody(req)); return sendJson(res, c, o); }
     if (P === '/api/group' && req.method === 'POST') { const [c, o] = await postGroup(await readBody(req)); return sendJson(res, c, o); }
