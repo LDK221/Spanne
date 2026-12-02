@@ -247,6 +247,9 @@ const UNITS_EN = {
   'Mio.': 'million', 'Mrd.': 'billion', 'Mio. km': 'million km', 'Billionen km': 'trillion km', 'Mio. km²': 'million km²', 'Mio. $': 'million $', 'Mrd. $': 'billion $',
   'Mio. €': 'million €', 'Mrd. CHF': 'billion CHF', 'Mio. £': 'million £', 'Mrd. Jahre': 'billion years', 'Mal': 'times', 'Tore': 'goals', 'Titel': 'titles',
   'Teams': 'teams', 'Medaillen': 'medals', 'Oscars': 'Oscars', 'Folgen': 'episodes', 'Staffeln': 'seasons', 'Songs': 'songs',
+  'Filme': 'films', 'Strecken': 'tracks', 'Sterne': 'stars', 'Wochen': 'weeks', 'Konzerte': 'concerts', 'Blöcke': 'blocks', 'Mio. Blöcke': 'million blocks', 'Zoll': 'inches',
+  'Goldmedaillen': 'gold medals', 'Wettbewerbe': 'events', 'Punkte': 'points', 'Siege': 'wins', 'Zähne': 'teeth', 'Zehen': 'toes', 'Fragen': 'questions', 'Promille': '‰ (per mille)', 'Zeichen': 'characters',
+  'Lichtjahre': 'light years', 'Mio. Jahre': 'million years', 'Liter': 'litres', 'Herzen': 'hearts', 'Gulden': 'guilders',
 };
 const CATS_EN = { wann: 'When?', weit: 'How far?', viele: 'How many?', gross: 'How big?', teuer: 'How much?', lange: 'How long?', foto: 'Photo', alt: 'How old?', heiss: 'How hot?' };
 

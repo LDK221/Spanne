@@ -8,6 +8,7 @@ Du gibst keine Zahl ab, sondern einen **Bereich**. Liegt die richtige Antwort da
 
 - **Tagesrätsel**: 5 Fragen pro Tag, für alle gleich, mit einem Joker (doppelte Punkte, −300 bei Fehlschuss). Emoji-Ergebnis zum Teilen.
 - **Acht Kategorien**: Wann? Wie weit? Wie viele? Wie groß? Wie teuer? Wie lange? und seit 14.12.2026 **Wie alt?** und **Wie heiß?** (dazu Foto-Fragen). Die Skalen sind so gebaut, dass die Antwort nicht immer in der Mitte des Maßbands liegt.
+- **Rund 870 Fragen**, darunter 100 zu Jugend und Popkultur (Gaming, Social Media, Serien, Musik, Anime), 100 zu Sport und Alltag und 100 zu Wissen, Geschichte und Technik (Achte Welle, Dateien `questions_w8a/b/c.js`).
 - **Themen-Tage**: sonntags nur Sport, freitags Popkultur. An den anderen Tagen ist eine **Foto-Frage** dabei („Wann wurde dieses Foto aufgenommen?“).
 - **Training**: endlos zufällige Fragen aus allen Kategorien.
 - **Live-Spiel „Squeeze“**: 2 bis 8 Leute. Erst setzen alle geheim, dann werden alle Spannen aufgedeckt, und jeder darf seine nur noch verkleinern. Der engste Treffer pro Runde bekommt +250.

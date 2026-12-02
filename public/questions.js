@@ -409,6 +409,9 @@ let RAW5 = [];
 try { RAW5 = (await import('./questions_w5.js')).RAW5 || []; } catch { RAW5 = []; }
 let RAW7 = [];
 try { RAW7 = (await import('./questions_w7.js')).RAW7 || []; } catch { RAW7 = []; }
+// Achte Welle: Jugend und Popkultur (A), Sport und Alltag (B), Wissen und Geschichte (C)
+const load8 = async (f, k) => { try { return (await import(f))[k] || []; } catch { return []; } };
+const RAW8A = await load8('./questions_w8a.js', 'RAW8A'), RAW8B = await load8('./questions_w8b.js', 'RAW8B'), RAW8C = await load8('./questions_w8c.js', 'RAW8C');
 
 // ---------------- Ausgewogene Skalen ----------------
 // Die Antwort liegt je Frage an einer festen, pseudozufälligen Stelle zwischen 15 und 85 % des Maßbands,
@@ -455,6 +458,7 @@ export const QUESTIONS = [
   ...PHOTOS.map((q, i) => ({ id: 1001 + i, ...q, wave: q.wave || 4 })),
   ...RAW5.map((q, i) => { const { en, ...rest } = q; return { id: 2001 + i, ...rest, q_en: en?.q, f_en: en?.f, wave: 6 }; }),
   ...RAW7.map((q, i) => { const { en, ...rest } = q; return { id: 3001 + i, ...rest, q_en: en?.q, f_en: en?.f, wave: 7 }; }),
+  ...[[RAW8A, 4001], [RAW8B, 5001], [RAW8C, 6001]].flatMap(([list, start]) => list.map((q, i) => { const { en, ...rest } = q; return { id: start + i, ...rest, q_en: en?.q, f_en: en?.f, wave: 8 }; })),
 ].map(balance);
 
 // ---------- Hilfsfunktionen (Client & Server) ----------
