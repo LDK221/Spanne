@@ -70,6 +70,12 @@ const get = (p, h = {}) => fetch(U + p, { headers: h }).then(async r => [r.statu
     const [s, b] = await post('api/score', { date: d, pid: 'test-pid-anna', name: 'Anna', grid: 'x', answers: answers(1), score: 999999 });
     assert.equal(s, 200); assert.equal(b.count, 1); assert.ok(b.top[0].score > 2000 && b.top[0].score <= 5000, 'Punkte ' + b.top[0].score);
   });
+  await step('neue Kategorien: Farbe, Symbol, Englisch, Prozent-Skala 0–100', () => {
+    const app = fs.readFileSync(path.join(ROOT, 'public/app.js'), 'utf8'), i18n = fs.readFileSync(path.join(ROOT, 'public/i18n.js'), 'utf8');
+    for (const c of Q.CAT_ALL) { assert.ok(Q.CATS[c]?.color, c); assert.ok(new RegExp('\\b' + c + ": '<").test(app), 'Symbol ' + c); assert.ok(new RegExp('\\b' + c + ": '").test(i18n.match(/CATS_EN = \{[^}]*\}/)[0]), 'EN ' + c); }
+    for (const q of Q.QUESTIONS.filter(q => q.unit === '%')) { assert.equal(q.min, 0); assert.equal(q.max, 100); assert.ok(q.a >= 0 && q.a <= 100, q.q); }
+    for (const q of Q.QUESTIONS) assert.ok(Q.CATS[q.cat], 'unbekannte Kategorie ' + q.cat);
+  });
   await step('Zeitstrahl: 6 Ereignisse, verschiedene Jahre, keine Tagesfrage doppelt', () => {
     for (let i = 0; i < 120; i++) {
       const d = new Date(Date.UTC(2026, 11, 2 + i)).toISOString().slice(0, 10), ev = Q.timelineEvents(d);
@@ -237,6 +243,13 @@ const get = (p, h = {}) => fetch(U + p, { headers: h }).then(async r => [r.statu
         await p.reload(); await p.waitForTimeout(700);
       }
       assert.equal(new Set(seen).size, seen.length, 'doppelte Fragen im Training');
+    });
+    await step('Training zeigt keine Fragen der nächsten 60 Tagesrätsel', async () => {
+      const block = new Set(); const base = Date.parse(today() + 'T12:00:00Z');
+      for (let i = 0; i <= 60; i++) { const s = new Date(base + i * 864e5).toISOString().slice(0, 10); for (const q of Q.dailyQuestions(s)) if (!q.img) block.add(q.id); for (const q of Q.timelineEvents(s)) block.add(q.id); }
+      const p = await page({ locale: 'de-DE' }); await p.goto(U); await p.waitForTimeout(700);
+      await p.click('#train-btn'); await p.click('#tr-start');
+      for (let i = 0; i < 40; i++) { const id = Number(await p.getAttribute('#play-q', 'data-qid')); assert.ok(!block.has(id), 'Tagesfrage im Training: ' + id); await p.click('#lock-btn'); await p.click('#next-btn'); }
     });
     await step('Training: nur gewählte Kategorien, Auswahl bleibt gespeichert', async () => {
       const p = await page({ locale: 'de-DE' }); await p.goto(U); await p.waitForTimeout(700);

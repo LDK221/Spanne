@@ -265,7 +265,7 @@ const UNITS_EN = {
   'Goldmedaillen': 'gold medals', 'Wettbewerbe': 'events', 'Punkte': 'points', 'Siege': 'wins', 'Zähne': 'teeth', 'Zehen': 'toes', 'Fragen': 'questions', 'Promille': '‰ (per mille)', 'Zeichen': 'characters',
   'Lichtjahre': 'light years', 'Mio. Jahre': 'million years', 'Liter': 'litres', 'Herzen': 'hearts', 'Gulden': 'guilders',
 };
-const CATS_EN = { wann: 'When?', weit: 'How far?', viele: 'How many?', gross: 'How big?', teuer: 'How much?', lange: 'How long?', foto: 'Photo', alt: 'How old?', heiss: 'How hot?' };
+const CATS_EN = { wann: 'When?', weit: 'How far?', viele: 'How many?', gross: 'How big?', teuer: 'How much?', lange: 'How long?', foto: 'Photo', alt: 'How old?', heiss: 'How hot?', schnell: 'How fast?', schwer: 'How heavy?', prozent: 'What percent?', oft: 'How often?', beliebt: 'How popular?' };
 
 const pick = () => { try { const s = localStorage.getItem('spanne.lang'); if (s === 'de' || s === 'en') return s; } catch {} return /^de\b/i.test(navigator.language || 'de') ? 'de' : 'en'; };
 export let LANG = pick();

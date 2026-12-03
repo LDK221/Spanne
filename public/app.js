@@ -1,4 +1,4 @@
-import { QUESTIONS, CATS, CAT_ORDER, CAT_ORDER2, HAS_PHOTOS, timelineEvents, timelineScore, zeitNo, ZEIT_START, dailyQuestions, dailyPlan, dayIndex, toPos, fromPos, roundVal, scoreRange, potential } from './questions.js';
+import { QUESTIONS, CATS, CAT_ORDER, CAT_ORDER2, CAT_ALL, HAS_PHOTOS, timelineEvents, timelineScore, zeitNo, ZEIT_START, dailyQuestions, dailyPlan, dayIndex, toPos, fromPos, roundVal, scoreRange, potential } from './questions.js';
 import { t, LANG, LOCALE, setLang, unitText, catText, applyStatic } from './i18n.js';
 
 const $ = s => document.querySelector(s);
@@ -12,7 +12,7 @@ const pad = n => String(n).padStart(2, '0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const today = () => ymd(new Date());
 const JOKER_MISS = -300;
-const ALL_CATS = [...CAT_ORDER2.filter(c => QUESTIONS.some(q => q.cat === c)), ...(HAS_PHOTOS() ? ['foto'] : [])];
+const ALL_CATS = [...CAT_ALL.filter(c => QUESTIONS.some(q => q.cat === c)), ...(HAS_PHOTOS() ? ['foto'] : [])];
 
 // Englische Fragentexte (werden nur bei Bedarf geladen)
 let EN = {};
@@ -222,6 +222,11 @@ const ICON_PATHS = {
   foto: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l2-3h4l2 3"/><circle cx="12" cy="13.5" r="3.5"/>',
   alt: '<path d="M4 21h16v-8H4zM4 16.5c2 1.5 4 1.5 6 0s4-1.5 6 0 2 1.5 4 0M12 13V9"/><path d="M12 4.5c1 1 1 2.5 0 3-1-.5-1-2 0-3z" fill="currentColor"/>',
   heiss: '<path d="M10 4a2 2 0 1 1 4 0v10.3a4 4 0 1 1-4 0z"/><path d="M12 9v7"/>',
+  schnell: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/><path d="M7 13h.01M12 9h.01M17 13h.01"/>',
+  schwer: '<path d="M6 9h12l2 11H4z"/><circle cx="12" cy="6" r="2.5"/>',
+  prozent: '<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
+  oft: '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
+  beliebt: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
 };
 const catIcon = c => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[c] || ''}</svg>`;
 const catChip = (el, q) => { el.innerHTML = catIcon(q.cat) + `<span>${esc(catText(q.cat, CATS[q.cat].label))}</span>`; el.style.background = CATS[q.cat].color; };
@@ -420,9 +425,25 @@ function startDaily(d = today()) {
 }
 function startTraining() { solo.mode = 'train'; solo.score = 0; solo.trainHist = []; solo.idx = 0; show('play'); loadQ(); }
 // Training: Fragen, die schon dran waren, werden dauerhaft gemerkt und erst wiederholt, wenn alle anderen durch sind
+// Fragen, die heute oder in den nächsten 60 Tagen im Tagesrätsel oder Zeitstrahl kommen, gibt es im Training nicht
+// (Fotos ausgenommen: davon gibt es wenige, sie kehren im Tagesrätsel ohnehin wieder)
+const DAILY_AHEAD = 60;
+let dailyBlock = { day: null, ids: new Set() };
+function blockedForTraining() {
+  const d = today(); if (dailyBlock.day === d) return dailyBlock.ids;
+  const ids = new Set(), base = Date.parse(d + 'T12:00:00Z');
+  for (let i = 0; i <= DAILY_AHEAD; i++) {
+    const s = new Date(base + i * 864e5).toISOString().slice(0, 10);
+    for (const q of dailyQuestions(s)) if (!q.img) ids.add(q.id);
+    if (s >= ZEIT_START) for (const q of timelineEvents(s)) ids.add(q.id);
+  }
+  return (dailyBlock = { day: d, ids }).ids;
+}
 function pickTrainQ() {
   const off = new Set(store.get('trainOff', []));
+  const block = blockedForTraining();
   let all = [...QUESTIONS, ...COMMUNITY].filter(q => !q.off && !off.has(q.img ? 'foto' : q.cat));
+  if (all.some(q => !block.has(q.id))) all = all.filter(q => !block.has(q.id));
   if (!all.length) all = [...QUESTIONS, ...COMMUNITY].filter(q => !q.off);
   let seen = new Set(store.get('trainSeen', []));
   let pool = all.filter(q => !seen.has(q.id) && !solo.recent.includes(q.id));
@@ -440,7 +461,7 @@ function nextTrainQ() {
 function loadQ() {
   const q = solo.q = solo.mode === 'daily' || solo.mode === 'quiz' ? solo.qs[solo.idx] : nextTrainQ();
   solo.joker = false;
-  catChip($('#play-cat'), q); $('#play-q').textContent = qText(q); setPhoto($('#play-photo'), q);
+  catChip($('#play-cat'), q); $('#play-q').textContent = qText(q); $('#play-q').dataset.qid = q.id; setPhoto($('#play-photo'), q);
   if (q.community) $('#play-cat').insertAdjacentText('beforeend', ' · ' + t('cm.by', { n: q.by || 'Anonym' }));
   if (q.quiz) { $('#play-cat').textContent = t('qz.label') + ' · ' + solo.quiz.title; $('#play-cat').style.background = '#111'; }
   $('#report-box').hidden = !!q.quiz;
@@ -698,7 +719,7 @@ $('#report-form').addEventListener('submit', async e => {
 // ---------- Frage einreichen ----------
 function renderSubmit() {
   $('#sb-offline').hidden = API; $('#sb-form').hidden = !API;
-  $('#sb-cat').innerHTML = `<option value="" disabled selected>–</option>` + CAT_ORDER2.map(c => `<option value="${c}">${esc(catText(c, CATS[c].label))}</option>`).join('');
+  $('#sb-cat').innerHTML = `<option value="" disabled selected>–</option>` + CAT_ALL.map(c => `<option value="${c}">${esc(catText(c, CATS[c].label))}</option>`).join('');
   $('#sb-name').value = getName(); $('#sb-msg').textContent = '';
 }
 $('#sb-form').addEventListener('submit', async e => {
@@ -924,7 +945,7 @@ $('#forget-btn').onclick = async () => {
 };
 
 // ---------------- Training: Kategorien wählen ----------------
-const TRAIN_CATS = () => [...CAT_ORDER2, 'foto'].filter(c => QUESTIONS.some(q => (q.img ? 'foto' : q.cat) === c));
+const TRAIN_CATS = () => [...CAT_ALL, 'foto'].filter(c => QUESTIONS.some(q => (q.img ? 'foto' : q.cat) === c));
 function renderTrainSetup() {
   const off = new Set(store.get('trainOff', []));
   $('#tr-grid').innerHTML = TRAIN_CATS().map(c => {

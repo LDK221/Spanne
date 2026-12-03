@@ -10,11 +10,18 @@ export const CATS = {
   foto:   { label: 'Foto',        color: '#111111' },
   alt:    { label: 'Wie alt?',    color: '#6d4c41' },
   heiss:  { label: 'Wie heiß?',   color: '#c2185b' },
+  schnell: { label: 'Wie schnell?', color: '#283593' },
+  schwer:  { label: 'Wie schwer?',  color: '#455a64' },
+  prozent: { label: 'Wie viel Prozent?', color: '#8a6d00' },
+  oft:     { label: 'Wie oft?',     color: '#558b2f' },
+  beliebt: { label: 'Wie beliebt?', color: '#6a1b9a' },
 };
 export const CAT_ORDER = ['wann', 'weit', 'viele', 'gross', 'teuer', 'lange'];
 // Ab NEWCAT_START wechseln sich im Tagesrätsel acht Kategorien ab (vorher sechs, damit alte Tage gleich bleiben)
 export const CAT_ORDER2 = [...CAT_ORDER, 'alt', 'heiss'];
 export const NEWCAT_START = '2026-12-14';
+// Alle Kategorien für Training, Live-Spiel und eigene Fragen (das Tagesrätsel wechselt weiter nur durch CAT_ORDER2)
+export const CAT_ALL = [...CAT_ORDER2, 'schnell', 'schwer', 'prozent', 'oft', 'beliebt'];
 
 const Q = (cat, q, a, min, max, scale, unit, fact, dec = 0) => ({ cat, q, a, min, max, scale, unit, fact, dec });
 const Y = (q, a, min, max, fact) => Q('wann', q, a, min, max, 'lin', 'year', fact);
@@ -413,6 +420,7 @@ try { RAW7 = (await import('./questions_w7.js')).RAW7 || []; } catch { RAW7 = []
 const load8 = async (f, k) => { try { return (await import(f))[k] || []; } catch { return []; } };
 const RAW8A = await load8('./questions_w8a.js', 'RAW8A'), RAW8B = await load8('./questions_w8b.js', 'RAW8B'), RAW8C = await load8('./questions_w8c.js', 'RAW8C');
 const RAW9D = await load8('./questions_w9d.js', 'RAW9D'), RAW9E = await load8('./questions_w9e.js', 'RAW9E');
+const RAW10F = await load8('./questions_w10f.js', 'RAW10F'), RAW10G = await load8('./questions_w10g.js', 'RAW10G'), RAW10H = await load8('./questions_w10h.js', 'RAW10H'), RAW10I = await load8('./questions_w10i.js', 'RAW10I');
 
 // ---------------- Ausgewogene Skalen ----------------
 // Die Antwort liegt je Frage an einer festen, pseudozufälligen Stelle zwischen 15 und 85 % des Maßbands,
@@ -426,6 +434,7 @@ function niceLog(v) {
 }
 function balance(q) {
   if (q.balanced === false) return q;
+  if (q.unit === '%') return { ...q, scale: 'lin', min: 0, max: 100 };
   const u = (hashStr('pos-' + q.id) % 10000) / 10000, p = 0.15 + 0.7 * u;
   if (q.scale === 'log' && q.a > 0) {
     const min = niceLog(q.a / 10 ** (4 * p));
@@ -452,7 +461,7 @@ function balance(q) {
   return q;
 }
 
-// Feste Nummernbereiche: Grundfragen 1–334, Fotos ab 1001, Wellen ab 2001, 3001, 4001–6001, 7001/8001 (Welle 9), Community-Fragen ab 100001.
+// Feste Nummernbereiche: Grundfragen 1–334, Fotos ab 1001, Wellen ab 2001, 3001, 4001–6001, 7001/8001 (Welle 9), 9001–12001 (Welle 10), Community-Fragen ab 100001.
 // Neue Fragen und Fotos immer hinten anhängen, dann ändern sich weder Nummern noch bestehende Tagesrätsel.
 export const QUESTIONS = [
   ...[...RAW.map(q => ({ ...q, wave: 1 })), ...RAW2.map(q => ({ ...q, wave: 2 })), ...RAW3.map(q => ({ ...q, wave: 3 }))].map((q, i) => ({ id: i + 1, ...tag(q) })),
@@ -461,6 +470,7 @@ export const QUESTIONS = [
   ...RAW7.map((q, i) => { const { en, ...rest } = q; return { id: 3001 + i, ...rest, q_en: en?.q, f_en: en?.f, wave: 7 }; }),
   ...[[RAW8A, 4001], [RAW8B, 5001], [RAW8C, 6001]].flatMap(([list, start]) => list.map((q, i) => { const { en, ...rest } = q; return { id: start + i, ...rest, q_en: en?.q, f_en: en?.f, wave: 8 }; })),
   ...[[RAW9D, 7001], [RAW9E, 8001]].flatMap(([list, start]) => list.map((q, i) => { const { en, ...rest } = q; return { id: start + i, ...rest, q_en: en?.q, f_en: en?.f, wave: 9 }; })),
+  ...[[RAW10F, 9001], [RAW10G, 10001], [RAW10H, 11001], [RAW10I, 12001]].flatMap(([list, start]) => list.map((q, i) => { const { en, ...rest } = q; return { id: start + i, ...rest, q_en: en?.q, f_en: en?.f, wave: 10 }; })),
 ].map(balance);
 
 // ---------- Hilfsfunktionen (Client & Server) ----------
