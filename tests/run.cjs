@@ -37,7 +37,8 @@ const get = (p, h = {}) => fetch(U + p, { headers: h }).then(async r => [r.statu
     }
   });
   await step('Antworten liegen nicht gehäuft in der Mitte des Maßbands', () => {
-    const ps = Q.QUESTIONS.map(q => Q.toPos(q, q.a));
+    // Prozentfragen haben bewusst die feste Skala 0–100, ihre Antworten dürfen überall liegen
+    const ps = Q.QUESTIONS.filter(q => q.unit !== '%').map(q => Q.toPos(q, q.a));
     const mid = ps.filter(p => p > 0.4 && p < 0.6).length / ps.length;
     assert.ok(mid < 0.4, `zu viele Antworten in der Mitte: ${Math.round(mid * 100)} %`);
     assert.ok(ps.every(p => p >= 0.1 && p <= 0.92), 'Antwort zu nah am Rand');

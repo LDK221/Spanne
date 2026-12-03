@@ -255,6 +255,7 @@ const EN = {
 
 // Einheiten und Kategorien auf Englisch
 const UNITS_EN = {
+  'cm pro Jahr': 'cm per year', 'Blöcke pro Sekunde': 'blocks per second', 'Mrd. t': 'billion t', 'Mio. t': 'million t',
   'pro Sekunde': 'per second', 'pro Minute': 'per minute', 'pro Tag': 'per day', 'pro Woche': 'per week', 'pro Jahr': 'per year',
   'Runden': 'rounds', 'Stufen': 'steps', 'Bahnsteige': 'platforms', 'Überschläge': 'inversions', 'Liter pro m²': 'litres per m²', 'Räume': 'rooms', 'Flüge': 'flights', 'Triebwerke': 'engines', 'Türme': 'towers', 'Mio. Franken': 'million CHF', 'Mio. Kronen': 'million kronor', 'Billionen Mark': 'trillion marks',
   'Emojis': 'emojis', 'Transistoren': 'transistors', 'Trillionen': 'quintillion', 'Mio. Scoville': 'million Scoville', 'Schläge': 'beats', 'kcal': 'kcal', 'Grad': 'degrees', 'Bilder': 'frames', 'Mio. Yen': 'million yen', 'Mrd. £': 'billion £', 'Tonnen': 'tonnes',
