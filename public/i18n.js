@@ -255,6 +255,12 @@ const EN = {
 
 // Einheiten und Kategorien auf Englisch
 const UNITS_EN = {
+  'Mrd. €': 'billion €',
+  'Lichtjahre': 'light-years', 'Mio. Lichtjahre': 'million light-years', 'Billionen': 'trillion', 'Stellen': 'digits', 'Patente': 'patents', 'Kinder': 'children', 'Schiffe': 'ships', 'Gene': 'genes', 'Zeilen': 'lines', 'Mark Silber': 'marks of silver', 'Mrd. km': 'billion km',
+  'Mrd. Aufrufe': 'billion views', 'Mio. Aufrufe': 'million views', 'Bio. Aufrufe': 'trillion views', 'Mrd. Streams': 'billion streams', 'Mio. Exemplare': 'million copies', 'Mio. Konsolen': 'million consoles',
+  'Mio. Spieler': 'million players', 'Spieler': 'players', 'Mio. Downloads': 'million downloads', 'Mio. Nutzer': 'million users', 'Mrd. Nutzer': 'billion users', 'Mio. Abonnenten': 'million subscribers',
+  'Mio. Follower': 'million followers', 'Mio. Likes': 'million likes', 'Mio. Besucher': 'million visitors', 'Besucher': 'visitors', 'Mio. Zuschauer': 'million viewers', 'Mrd. Zuschauer': 'billion viewers', 'Zuschauer': 'spectators',
+  'Mio. Konten': 'million accounts', 'Mrd. Burger': 'billion burgers', 'Trophäen': 'trophies', 'Grammys': 'Grammys', 'Pokémon': 'Pokémon', 'Level': 'level', 'Ringe': 'rings', 'Länder': 'countries',
   'cm pro Jahr': 'cm per year', 'Blöcke pro Sekunde': 'blocks per second', 'Mrd. t': 'billion t', 'Mio. t': 'million t',
   'pro Sekunde': 'per second', 'pro Minute': 'per minute', 'pro Tag': 'per day', 'pro Woche': 'per week', 'pro Jahr': 'per year',
   'Runden': 'rounds', 'Stufen': 'steps', 'Bahnsteige': 'platforms', 'Überschläge': 'inversions', 'Liter pro m²': 'litres per m²', 'Räume': 'rooms', 'Flüge': 'flights', 'Triebwerke': 'engines', 'Türme': 'towers', 'Mio. Franken': 'million CHF', 'Mio. Kronen': 'million kronor', 'Billionen Mark': 'trillion marks',
