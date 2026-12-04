@@ -522,12 +522,51 @@ export function dailyPlan(dateStr) {
   if (photo) keys.splice(2, 0, 'photo');
   return { kind: 'mix', keys };
 }
-export function dailyQuestions(dateStr) {
+function seqDaily(dateStr) {
   const d = dayIndex(dateStr);
   if (d <= 0) return legacyDaily(dateStr);
   const P = pools(), used = {};
   for (let k = 1; k < d; k++) for (const key of dailyPlan(addDaysStr(LAUNCH, k)).keys) used[key] = (used[key] || 0) + 1;
   return dailyPlan(dateStr).keys.map(key => { const pool = P[key], i = used[key] = (used[key] || 0) + 1; return pool[(i - 1) % pool.length]; });
+}
+
+// Ab MIX_START mischt das Tagesrätsel alle Fragen (alt und neu) statt die Wellen der Reihe nach aufzubrauchen.
+// Jede Frage kommt erst wieder, wenn alle anderen ihres Topfs dran waren. Frühere Tage bleiben unverändert.
+// Damit spätere Fragen-Wellen bereits gespielte Tage nicht verändern, ist jede Welle erst ab einem festen Datum dabei:
+// neue Wellen hier mit ihrem Startdatum eintragen (nie ein Datum in der Vergangenheit).
+export const MIX_START = '2026-12-05';
+export const WAVE_FROM = {};
+// Wellen bis 10 sind ab MIX_START dabei, spätere erst ab ihrem Eintrag in WAVE_FROM
+const waveFrom = w => w <= 10 ? MIX_START : (WAVE_FROM[w] || '9999-12-31');
+const KEY_TEST = { photo: q => !!q.img, 'theme:sport': q => q.theme === 'sport' && !q.img, 'theme:pop': q => q.theme === 'pop' && !q.img };
+const keyTest = key => KEY_TEST[key] || (q => q.cat === key.slice(4) && !q.theme && !q.img);
+let MIX = null;
+function mixDaily(dateStr) {
+  if (!MIX) {
+    const used = new Set();
+    for (let s = LAUNCH; s < MIX_START; s = addDaysStr(s, 1)) for (const q of seqDaily(s)) used.add(q.id);
+    MIX = { upto: addDaysStr(MIX_START, -1), used, last: new Map(), out: new Map(), cands: {} };
+  }
+  while (MIX.upto < dateStr) {
+    const s = MIX.upto = addDaysStr(MIX.upto, 1), day = [];
+    for (const key of dailyPlan(s).keys) {
+      const all = (MIX.cands[key] ||= QUESTIONS.filter(q => !q.dup && !q.community && keyTest(key)(q)));
+      const avail = all.filter(q => waveFrom(q.wave) <= s && !day.includes(q));
+      let pool = avail.filter(q => !MIX.used.has(q.id));
+      if (!pool.length) { for (const q of avail) MIX.used.delete(q.id); pool = avail; }
+      // höchstens zwei Fragen derselben Kategorie pro Tag (wichtig an Thementagen)
+      const varied = pool.filter(q => day.filter(x => x.cat === q.cat).length < 2);
+      if (varied.length) pool = varied;
+      let best = null, bh = Infinity;
+      for (const q of pool) { const h = hashStr('mix-' + s + '-' + q.id); if (h < bh) { bh = h; best = q; } }
+      if (best) { day.push(best); MIX.used.add(best.id); }
+    }
+    MIX.out.set(s, day);
+  }
+  return MIX.out.get(dateStr);
+}
+export function dailyQuestions(dateStr) {
+  return dateStr >= MIX_START ? mixDaily(dateStr) : seqDaily(dateStr);
 }
 
 // Skalen: Position 0..1 <-> Wert

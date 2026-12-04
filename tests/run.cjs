@@ -56,7 +56,17 @@ const get = (p, h = {}) => fetch(U + p, { headers: h }).then(async r => [r.statu
   });
   await step('feste Tagesrätsel der ersten 60 Tage bleiben gleich', () => {
     const snap = JSON.parse(fs.readFileSync(path.join(__dirname, 'days.json'), 'utf8'));
-    for (const [ds, ids] of Object.entries(snap)) assert.deepEqual(Q.dailyQuestions(ds).map(q => q.id), ids, 'Tagesrätsel verschoben: ' + ds);
+    for (const [ds, ids] of Object.entries(snap)) if (ds < Q.MIX_START) assert.deepEqual(Q.dailyQuestions(ds).map(q => q.id), ids, 'Tagesrätsel verschoben: ' + ds);
+  });
+  await step('Tagesrätsel ab Mischstart: alle Wellen gemischt, keine Wiederholung, bis heute stabil', () => {
+    const seen = new Set(), waves = new Set(); let n = 0;
+    for (let i = 0; i < 120; i++) {
+      const d = new Date(Date.parse(Q.MIX_START + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10);
+      for (const q of Q.dailyQuestions(d)) { if (q.img) continue; assert.ok(!seen.has(q.id), 'Wiederholung ' + q.id + ' am ' + d); seen.add(q.id); n++; if (i < 30) waves.add(q.wave); assert.ok(!q.dup); }
+    }
+    assert.ok(waves.has(10) && waves.has(9) && waves.has(1), 'Wellen in den ersten 30 Tagen: ' + [...waves]);
+    const fix = JSON.parse(fs.readFileSync(path.join(__dirname, 'days_mix.json'), 'utf8'));
+    for (const [ds, ids] of Object.entries(fix)) if (ds <= today()) assert.deepEqual(Q.dailyQuestions(ds).map(q => q.id), ids, 'gespielter Tag verändert: ' + ds);
   });
   await step('Fotodateien vorhanden', () => { for (const q of Q.QUESTIONS.filter(q => q.img)) assert.ok(fs.existsSync(path.join(ROOT, 'public', q.img)), q.img); });
   await step('englische Texte für alle Grundfragen', async () => {
@@ -244,13 +254,6 @@ const get = (p, h = {}) => fetch(U + p, { headers: h }).then(async r => [r.statu
         await p.reload(); await p.waitForTimeout(700);
       }
       assert.equal(new Set(seen).size, seen.length, 'doppelte Fragen im Training');
-    });
-    await step('Training zeigt keine Fragen der nächsten 60 Tagesrätsel', async () => {
-      const block = new Set(); const base = Date.parse(today() + 'T12:00:00Z');
-      for (let i = 0; i <= 60; i++) { const s = new Date(base + i * 864e5).toISOString().slice(0, 10); for (const q of Q.dailyQuestions(s)) if (!q.img) block.add(q.id); for (const q of Q.timelineEvents(s)) block.add(q.id); }
-      const p = await page({ locale: 'de-DE' }); await p.goto(U); await p.waitForTimeout(700);
-      await p.click('#train-btn'); await p.click('#tr-start');
-      for (let i = 0; i < 40; i++) { const id = Number(await p.getAttribute('#play-q', 'data-qid')); assert.ok(!block.has(id), 'Tagesfrage im Training: ' + id); await p.click('#lock-btn'); await p.click('#next-btn'); }
     });
     await step('Training: nur gewählte Kategorien, Auswahl bleibt gespeichert', async () => {
       const p = await page({ locale: 'de-DE' }); await p.goto(U); await p.waitForTimeout(700);

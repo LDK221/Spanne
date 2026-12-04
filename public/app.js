@@ -425,25 +425,9 @@ function startDaily(d = today()) {
 }
 function startTraining() { solo.mode = 'train'; solo.score = 0; solo.trainHist = []; solo.idx = 0; show('play'); loadQ(); }
 // Training: Fragen, die schon dran waren, werden dauerhaft gemerkt und erst wiederholt, wenn alle anderen durch sind
-// Fragen, die heute oder in den nächsten 60 Tagen im Tagesrätsel oder Zeitstrahl kommen, gibt es im Training nicht
-// (Fotos ausgenommen: davon gibt es wenige, sie kehren im Tagesrätsel ohnehin wieder)
-const DAILY_AHEAD = 60;
-let dailyBlock = { day: null, ids: new Set() };
-function blockedForTraining() {
-  const d = today(); if (dailyBlock.day === d) return dailyBlock.ids;
-  const ids = new Set(), base = Date.parse(d + 'T12:00:00Z');
-  for (let i = 0; i <= DAILY_AHEAD; i++) {
-    const s = new Date(base + i * 864e5).toISOString().slice(0, 10);
-    for (const q of dailyQuestions(s)) if (!q.img) ids.add(q.id);
-    if (s >= ZEIT_START) for (const q of timelineEvents(s)) ids.add(q.id);
-  }
-  return (dailyBlock = { day: d, ids }).ids;
-}
 function pickTrainQ() {
   const off = new Set(store.get('trainOff', []));
-  const block = blockedForTraining();
   let all = [...QUESTIONS, ...COMMUNITY].filter(q => !q.off && !off.has(q.img ? 'foto' : q.cat));
-  if (all.some(q => !block.has(q.id))) all = all.filter(q => !block.has(q.id));
   if (!all.length) all = [...QUESTIONS, ...COMMUNITY].filter(q => !q.off);
   let seen = new Set(store.get('trainSeen', []));
   let pool = all.filter(q => !seen.has(q.id) && !solo.recent.includes(q.id));

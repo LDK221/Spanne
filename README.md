@@ -10,7 +10,7 @@ Du gibst keine Zahl ab, sondern einen **Bereich**. Liegt die richtige Antwort da
 - **Acht Kategorien**: Wann? Wie weit? Wie viele? Wie groß? Wie teuer? Wie lange? und seit 14.12.2026 **Wie alt?** und **Wie heiß?** (dazu Foto-Fragen). Die Skalen sind so gebaut, dass die Antwort nicht immer in der Mitte des Maßbands liegt.
 - **Rund 870 Fragen**, darunter 100 zu Jugend und Popkultur (Gaming, Social Media, Serien, Musik, Anime), 100 zu Sport und Alltag und 100 zu Wissen, Geschichte und Technik (Achte Welle, Dateien `questions_w8a/b/c.js`).
 - **Themen-Tage**: sonntags nur Sport, freitags Popkultur. An den anderen Tagen ist eine **Foto-Frage** dabei („Wann wurde dieses Foto aufgenommen?“).
-- **Training**: endlos zufällige Fragen; vorher wählt man, welche Kategorien vorkommen (Standard: alle). Die Auswahl bleibt gespeichert. Fragen, die in den nächsten 60 Tagen im Tagesrätsel oder Zeitstrahl kommen, werden im Training ausgelassen.
+- **Training**: endlos zufällige Fragen; vorher wählt man, welche Kategorien vorkommen (Standard: alle). Die Auswahl bleibt gespeichert.
 - **Kategorien**: Wann?, Wie weit?, Wie viele?, Wie groß?, Wie teuer?, Wie lange?, Wie alt?, Wie heiß? (diese acht wechseln sich im Tagesrätsel ab) sowie Wie schnell?, Wie schwer?, Wie viel Prozent?, Wie oft?, Wie beliebt? (Training, Live-Spiel, Themen-Tage). Prozentfragen haben immer die feste Skala 0–100 %.
 - **Zeitstrahl** (zweiter Tagesmodus, ab 2. Dezember 2026): sechs Ereignisse in die richtige zeitliche Reihenfolge bringen. 1000 Punkte, wenn jedes Paar richtig herum liegt; eigene Bestenliste, Teilen-Text mit Farbfeldern. Die Ereignisse stammen aus den Jahresfragen bis Welle 9 und sind nie dieselben wie im Tagesrätsel.
 - **Live-Spiel „Squeeze“**: 2 bis 8 Leute. Erst setzen alle geheim, dann werden alle Spannen aufgedeckt, und jeder darf seine nur noch verkleinern. Der engste Treffer pro Runde bekommt +250.
@@ -110,6 +110,7 @@ Fragen stehen in `public/questions.js`, englische Texte in `public/questions_en.
 - `Q(kategorie, frage, antwort, min, max, 'lin'|'log', einheit, fakt, nachkommastellen)`; Jahresfragen mit `Y(frage, jahr, min, max, fakt)`.
 - Für Themen-Tage `theme: 'sport'` oder `theme: 'pop'` setzen.
 - Nummernbereiche: Grundfragen 1–334, Fotos ab 1001, Wellen 6/7 ab 2001/3001, Welle 8 ab 4001/5001/6001, Welle 9 ab 7001/8001, Welle 10 ab 9001/10001/11001/12001. Doppelte Fragen nicht löschen (sonst verschieben sich Nummern), sondern mit `off: true` ausblenden.
+- Seit 5. Dezember 2026 mischt das Tagesrätsel alle Fragen (alt und neu), jede kommt erst wieder, wenn ihr Topf leer ist. Neue Wellen in `WAVE_FROM` (questions.js) mit einem Startdatum in der Zukunft eintragen, sonst ändern sich schon gespielte Tage.
 - Der Zeitstrahl wählt nur aus Jahresfragen bis Welle 9. Neue Wellen (ab 10) verändern ihn deshalb nicht; soll er sie nutzen, ein festes Startdatum wie bei `NEWCAT_START` einbauen.
 
 ## Bildnachweise

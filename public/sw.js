@@ -1,7 +1,7 @@
 // Service Worker für Spanne: macht die Seite schneller und offline spielbar und zeigt die tägliche Erinnerung an.
 // Programmcode und Seite: erst Netz (damit Updates sofort ankommen), offline aus dem Zwischenspeicher.
 // Schriften, Fotos und Symbole: aus dem Zwischenspeicher, weil sie sich nicht ändern.
-const CACHE = 'spanne-v7';
+const CACHE = 'spanne-v8';
 const CORE = ['/', '/style.css', '/fonts.css', '/app.js', '/questions.js', '/questions_w5.js', '/questions_w7.js', '/questions_w8a.js', '/questions_w8b.js', '/questions_w8c.js', '/questions_w9d.js', '/questions_w9e.js', '/questions_w10f.js', '/questions_w10g.js', '/questions_w10h.js', '/questions_w10i.js', '/i18n.js', '/photos.js', '/icon-192.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', e => {
